@@ -1,0 +1,17 @@
+FLOOR FX  (c) 2026 Josh Grund - free for noncommercial use. See LICENSE.md.
+==========================================================================
+
+New here? Open SETUP-GUIDE.pdf. It shows every step with pictures.
+
+Short version:
+  1. Keep this folder somewhere permanent (for example Documents\FloorFX).
+  2. Double-click "Floor FX Studio.html" and open it in Google Chrome or Microsoft Edge.
+  3. Click "Connect Floor FX folder", pick THIS folder, and click "Edit files"/"Allow".
+  4. In Studio, set your projector on "Projector & screen".
+  5. In OBS: add a Browser source using the address from Studio -> "OBS & Pureplay".
+     Leave "Local file" unchecked.
+  6. Right-click the OBS preview -> Fullscreen Projector (Preview) -> your projector.
+  7. Start Pureplay and allow "Floor FX Overlay" when it asks.
+  8. Line it up: Studio -> "Putting & calibration" (1-foot grid) and "Hitting box & layout".
+
+Messed something up?  Studio -> "Save, backup & reset" -> "Reset everything to defaults".

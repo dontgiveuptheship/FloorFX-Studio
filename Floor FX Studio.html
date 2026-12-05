@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<!--
+  Floor FX — Copyright (c) 2026 Josh Grund. All rights reserved except as granted in LICENSE.md.
+  Free for noncommercial use under the PolyForm Noncommercial License 1.0.0:
+  https://polyformproject.org/licenses/noncommercial/1.0.0  — selling or commercial use requires permission.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Floor FX Studio</title>
+<script src="settings.js" onerror="window.FLOORFX_SETTINGS_MISSING=1"></script>
+<style>
+  :root{--bg:#14171c;--panel:#1d2229;--line:#2e3540;--txt:#e9edf2;--dim:#9aa6b4;--acc:#3dd6c6;--warn:#ffb000;--bad:#ff6b6b;--good:#7ee07e}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.45 'Segoe UI',system-ui,sans-serif}
+  header{display:flex;align-items:center;gap:16px;padding:12px 20px;background:#0f1216;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+  header h1{font-size:20px;margin:0;letter-spacing:.5px}
+  header h1 span{color:var(--acc)}
+  .grow{flex:1}
+  button{font:inherit;border:0;border-radius:8px;padding:9px 16px;background:#2b333d;color:var(--txt);cursor:pointer}
+  button:hover{background:#36404c}
+  button.primary{background:var(--acc);color:#05201d;font-weight:700}
+  button.primary:hover{filter:brightness(1.1)}
+  button.danger{background:#4a2326;color:#ffd5d5}
+  button.small{padding:5px 10px;font-size:14px}
+  button:disabled{opacity:.45;cursor:default}
+  #status{font-size:14px;color:var(--dim);max-width:520px;text-align:right}
+  #status.ok{color:var(--good)} #status.warn{color:var(--warn)} #status.bad{color:var(--bad)}
+  .wrap{display:grid;grid-template-columns:210px minmax(520px,1fr) 600px;gap:0;min-height:calc(100vh - 58px)}
+  nav{background:#171b21;border-right:1px solid var(--line);padding:10px 0}
+  nav button{display:block;width:100%;text-align:left;border-radius:0;background:none;padding:12px 20px;font-size:16px;color:var(--dim)}
+  nav button.on{background:#222932;color:var(--txt);border-left:4px solid var(--acc);padding-left:16px}
+  main{padding:20px 26px 80px;overflow:auto;max-height:calc(100vh - 58px)}
+  main h2{margin:0 0 4px;font-size:24px}
+  main .lead{color:var(--dim);margin:0 0 18px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:0 0 16px}
+  #nav input[type=search]{background:#0b0d10;color:var(--fg,#e8edf2);border:1px solid var(--line);border-radius:8px;padding:9px 10px;font-size:15px}
+  .card h3{margin:0 0 10px;font-size:17px;color:var(--acc);cursor:pointer;user-select:none}
+  .card > h3::before{content:'▾ ';opacity:.6}
+  .card.closed > h3::before{content:'▸ '}
+  .card.closed > h3{margin:0}
+  .card.closed > :not(h3){display:none!important}
+  .row{display:flex;align-items:center;gap:12px;margin:8px 0;flex-wrap:wrap}
+  .row label.l{min-width:210px;color:var(--txt)}
+  .help{color:var(--dim);font-size:13.5px;margin:2px 0 6px}
+  input[type=number],input[type=text],select,textarea{font:inherit;background:#0f1216;color:var(--txt);border:1px solid var(--line);border-radius:7px;padding:7px 9px}
+  input[type=number]{width:100px}
+  input[type=range]{width:230px;accent-color:var(--acc)}
+  textarea{width:100%;min-height:74px;resize:vertical}
+  .val{min-width:70px;color:var(--acc);font-variant-numeric:tabular-nums}
+  .switch{position:relative;width:52px;height:28px;display:inline-block}
+  .switch input{display:none}
+  .switch span{position:absolute;inset:0;background:#3a434e;border-radius:28px;transition:.2s;cursor:pointer}
+  .switch span:before{content:'';position:absolute;width:22px;height:22px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+  .switch input:checked+span{background:var(--acc)} .switch input:checked+span:before{transform:translateX(24px)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+  .tile{background:#161a20;border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;gap:10px;align-items:flex-start}
+  .tile.off{opacity:.45}
+  .tile .nm{font-weight:600}
+  .tile .ev{font-size:12.5px;color:var(--dim)}
+  .tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;background:#4a2a3a;color:#ffc2dc;margin-left:6px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{font-size:13px;padding:4px 9px;border-radius:14px;background:#262d36;color:var(--dim);cursor:pointer;user-select:none}
+  .chip.on{background:var(--acc);color:#05201d}
+  table{border-collapse:collapse} td,th{padding:5px 10px;border-bottom:1px solid var(--line);text-align:left}
+  aside{border-left:1px solid var(--line);padding:16px;background:#101317;position:sticky;top:58px;height:calc(100vh - 58px);overflow:auto}
+  #pvBox{position:relative;width:100%;background:#000;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  #pvBox iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .pvbtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .pvbtns button{padding:6px 10px;font-size:13.5px}
+  #layoutCv{background:#0a0c0f;border:1px solid var(--line);border-radius:8px;cursor:grab;max-width:100%}
+  .steps li{margin:6px 0}
+  code{background:#0f1216;padding:2px 6px;border-radius:5px;color:#ffe08a}
+  .note{background:#2a2410;border:1px solid #574a17;color:#ffe9a8;border-radius:10px;padding:10px 14px;margin:0 0 14px}
+  .hide{display:none!important}
+  .pill{font-size:12px;padding:2px 8px;border-radius:10px;background:#263038;color:var(--dim)}
+</style>
+</head>
+<body>
+<header>
+  <h1>⛳ Floor FX <span>Studio</span></h1>
+  <button id="btnFolder" class="primary">📁 Connect Floor FX folder</button>
+  <button id="btnSave" class="primary" disabled>💾 Save</button>
+  <label class="row" style="margin:0;gap:6px" title="Saves automatically a second after every change, so OBS updates live">
+    <span class="switch"><input type="checkbox" id="autosave" checked><span></span></span> Auto-save</label>
+  <div class="grow"></div>
+  <div id="status">Not connected yet. Click “Connect Floor FX folder” and pick the folder this file is in.</div>
+</header>
+<div class="wrap">
+  <nav id="nav"></nav>
+  <main id="main"></main>
+  <aside>
+    <div class="row" style="margin-top:0"><b>Live preview</b><span class="grow"></span>
+      <select id="pvProfile"><option value="adult">Adult profile</option><option value="kid">Kid profile</option></select></div>
+    <div id="pvBox"><iframe id="pv" allow="autoplay"></iframe></div>
+    <div class="help">This is exactly what the projector will show. Click a test below. Sounds play here too.</div>
+    <div class="pvbtns" id="pvBtns"></div>
+  </aside>
+</div>
+<input type="file" id="filePick" class="hide">
+<script>
+'use strict';
+const CATALOG = {"adult":{"pools":{"water":[["flush"],["shark"],["ducks"],["lifeRing"]],"ob":[["obTape"],["policeTape"],["window"],["moon"]],"lost":[["questionRain"],["milk"],["uFO"],["portaPotty"]],"unplayable":[["poop"],["tomb"],["clubSnap"],["beer"]],"bunker":[["sand"],["sand","beach"],["sand","gopher"],["sand","moon"]],"deepRough":[["greenskeeper","grass"],["grass","snake"],["grass","gopher"],["grass","streaker"]],"rough":[["grass"],["gopher"],["whoopee"],["grass","snake"]],"fairway":[["sparkle"],["flag"],["beer"],["clap"]],"green":[["sparkle"],["clap"],["champagne"],["beer"]],"slice":[["banana"],["gopher"],["whoopee"],["clown"]],"hook":[["duckHook"],["gopher"],["whoopee"],["moon"]],"bomb":[["confetti","flames"],["flames","nuke"],["slapshot"],["beer"]],"worm":[["worm"],["gopher"],["whoopee"],["clubSnap"]],"puttMade":[["confetti","burst"],["clap","confetti"],["beer"],["flipBird"]],"puttLong":[["money","confetti"],["champagne","confetti"],["fireworks","confetti"],["beer"]],"lipOut":[["gopher"],["clown"],["tomb"],["moon"]],"threePutt":[["tomb"],["clubSnap"],["poop"],["whoopee"]],"gimme":[["sparkle"],["clap"],["beer"],["whoopee"]],"holeInOne":[["fireworks","confetti","money"],["fireworks","confetti","champagne"],["fireworks","confetti","beer"],["fireworks","confetti","flipBird"]],"albatross":[["eagle","confetti"],["fireworks","confetti","money"],["fireworks","confetti","champagne"],["flipBird","confetti"]],"eagle":[["eagle","confetti"],["fireworks","confetti","money"],["flipBird","confetti"],["beer","confetti"]],"birdie":[["birds","confetti"],["flipBird","confetti"],["beer","confetti"],["champagne"]],"par":[["sparkle"],["clap"],["beer"],["trophy","sparkle"]],"bogey":[["rainCloud"],["tP"],["gopher"],["whoopee"]],"double":[["rainCloud","lightning"],["dumpster"],["tP","rainCloud"],["clubSnap"]],"triplePlus":[["dumpster"],["snowman"],["poop"],["portaPotty"]],"snowman":[["snowman"],["snowman","tP"],["snowman","poop"],["snowman","rainCloud","lightning"]],"mulligan":[["rewind"],["ctrlZ"],["beer"],["whoopee"]],"matchEnd":[["fireworks","confetti","champagne"],["fireworks","confetti","money"],["fireworks","confetti","beer"],["fireworks","confetti","flipBird"]]},"photobombs":[["streaker"],["gopher"],["birds"],["ducks"],["moon"],["clown"],["portaPotty"],["whoopee"]],"lineKeys":["water","ob","lost","unplayable","bunker","deepRough","rough","fairway","green","slice","hook","bomb","worm","puttMade","puttLong","lipOut","threePutt","gimme","holeInOne","albatross","eagle","birdie","par","bogey","double","triplePlus","mulligan","turn","holeStart","matchStart","pause","matchEnd","snowman"],"titles":{"water":["SPLASH!","GLUG GLUG","FISH FOOD","SWIM TEAM","WET & WILD"],"ob":["O.B.","GONE!","SEE YA!","FELONY","ADIOS!"],"lost":["LOST BALL","MISSING","GHOSTED","POOF!"],"unplayable":"UNPLAYABLE","bunker":["BEACH DAY","LITTER BOX","SANDY BALLS","SAND TRAP"],"deepRough":["THE JUNGLE","HAIRY!","NEEDS A WAX","SAFARI"],"rough":"ROUGH","fairway":"FAIRWAY","green":"ON THE DANCE FLOOR","slice":["BANANA BALL","SLICED","HARD RIGHT"],"hook":["DUCK HOOK","QUACK!","SNAP HOOK"],"bomb":["BOMB!","NUKED","MOONSHOT","DADDY!"],"worm":["WORM BURNER","GROUNDER","RUG BURN"],"puttMade":["DRAINED IT","SUNK","CASH","DROP IT"],"puttLong":"FROM DOWNTOWN!","lipOut":["LIP OUT","REJECTED","DENIED","HORSESHOE"],"threePutt":"3-PUTT","gimme":"THAT'S GOOD","holeInOne":["ACE!!!","HOLE IN ONE","DRINKS ON YOU"],"albatross":"ALBATROSS","eagle":["EAGLE!","SOARING","SHEEESH"],"birdie":["BIRDIE!","TWEET TWEET","FLIP THE BIRD"],"par":["PAR","PAR-TY","SOLID"],"bogey":["BOGEY","MEH","WOMP WOMP"],"double":["DOUBLE BOGEY","OOF","YIKES"],"triplePlus":["DISASTER","DUMPSTER FIRE","CRIME SCENE","HOLY CRAP"],"mulligan":["MULLIGAN","CTRL+Z","REDO"],"turn":"{name}","holeStart":"HOLE {hole}","matchStart":"GAME ON","pause":"BEER BREAK","matchEnd":"{name} WINS","snowman":"SNOWMAN"}},"kid":{"pools":{"water":[["ripples"],["shark"],["ducks"],["lifeRing"]],"ob":[["obTape"],["policeTape"],["window"],["uFO"]],"lost":[["questionRain"],["milk"],["uFO"],["gopher"]],"unplayable":[["tomb"],["clubSnap"],["gopher"],["rainCloud"]],"bunker":[["sand"],["sand","beach"],["sand","gopher"],["sand","ducks"]],"deepRough":[["greenskeeper","grass"],["grass","snake"],["grass","gopher"],["grass","birds"]],"rough":[["grass"],["gopher"],["whoopee"],["ducks"]],"fairway":[["sparkle"],["flag"],["clap"],["trophy","sparkle"]],"green":[["sparkle"],["clap"],["trophy","sparkle"],["birds"]],"slice":[["banana"],["gopher"],["whoopee"],["ducks"]],"hook":[["duckHook"],["gopher"],["whoopee"],["clown"]],"bomb":[["confetti","flames"],["slapshot"],["fireworks","confetti"],["trophy","sparkle"]],"worm":[["worm"],["gopher"],["whoopee"],["ducks"]],"puttMade":[["confetti","burst"],["clap","confetti"],["trophy","sparkle"],["fireworks","confetti"]],"puttLong":[["money","confetti"],["champagne","confetti"],["fireworks","confetti"],["trophy","sparkle"]],"lipOut":[["gopher"],["clown"],["whoopee"],["rainCloud"]],"threePutt":[["tomb"],["clubSnap"],["whoopee"],["rainCloud"]],"gimme":[["sparkle"],["clap"],["trophy","sparkle"],["ducks"]],"holeInOne":[["fireworks","confetti","money"],["fireworks","confetti","champagne"],["fireworks","confetti","trophy","sparkle"],["fireworks","confetti","birds"]],"albatross":[["eagle","confetti"],["fireworks","confetti","money"],["fireworks","confetti","champagne"],["fireworks","confetti","trophy","sparkle"]],"eagle":[["eagle","confetti"],["fireworks","confetti","money"],["trophy","sparkle","confetti"],["birds"]],"birdie":[["birds","confetti"],["sparkle","confetti"],["trophy","sparkle"],["ducks"]],"par":[["sparkle"],["clap"],["trophy","sparkle"],["flag"]],"bogey":[["rainCloud"],["tP"],["gopher"],["whoopee"]],"double":[["rainCloud","lightning"],["dumpster"],["clubSnap"],["tP"]],"triplePlus":[["rainCloud","lightning"],["dumpster"],["snowman"],["clubSnap"]],"snowman":[["snowman"],["snowman","tP"],["snowman","rainCloud"],["snowman","ducks"]],"mulligan":[["rewind"],["ctrlZ"],["ducks"],["sparkle"]],"matchEnd":[["fireworks","confetti","champagne"],["fireworks","confetti","money"],["fireworks","confetti","trophy","sparkle"],["fireworks","confetti","birds"]]},"photobombs":[["gopher"],["ducks"],["birds"],["clown"],["whoopee"]],"lineKeys":["water","ob","lost","unplayable","bunker","deepRough","rough","fairway","green","slice","hook","bomb","worm","puttMade","puttLong","lipOut","threePutt","gimme","holeInOne","albatross","eagle","birdie","par","bogey","double","triplePlus","mulligan","turn","holeStart","matchStart","pause","matchEnd","snowman"],"titles":{"water":["SPLASH!","SWIM TIME","QUACK!"],"ob":["WHOOPS!","ADVENTURE!","OOPSIE"],"lost":"HIDE & SEEK","unplayable":"STUCK!","bunker":["SANDCASTLE","BEACH DAY"],"deepRough":["JUNGLE!","SAFARI"],"rough":"GRASSY","fairway":"FAIRWAY!","green":"ON THE GREEN","slice":"RAINBOW SHOT","hook":"RAINBOW SHOT","bomb":"ROCKET!","worm":"ZOOM ZOOM","puttMade":"IN THE CUP!","puttLong":"MAGIC PUTT!","lipOut":["SO CLOSE!","ALMOST!"],"threePutt":"KEEP GOING","gimme":"THAT'S GOOD!","holeInOne":"HOLE IN ONE!","albatross":"ALBATROSS!","eagle":"EAGLE!","birdie":["BIRDIE!","TWEET TWEET"],"par":"PAR!","bogey":"BOGEY","double":"TOUGH HOLE","triplePlus":"NEXT ONE!","mulligan":"DO-OVER!","turn":"{name}","holeStart":"HOLE {hole}","matchStart":"LET'S PLAY!","pause":"SNACK BREAK","matchEnd":"{name} WINS!","snowman":"SNOWMAN"}},"common":{"sfx":["chime","sparkle","fanfare","sadTrombone","splash","whistle","airhorn","boing","thud","swoosh","cup","rewind","thunder","tick","quack","tweet","screech","flush","siren","glass","ufo","cork","clap","cash","laugh","splat","boom","ooh","burp","glug","slideUp","slideDown","rimshot","boo","cheer","wolfWhistle","scratch","honk","snap","pffft","fart","trimmer"],"gagFn":["ripples","obTape","questionRain","sand","greenskeeper","grass","rainCloud","lightning","sparkle","confetti","fireworks","flames","rewind","burst","flush","shark","ducks","policeTape","window","milk","uFO","beach","snake","birds","eagle","dumpster","snowman","tP","poop","tomb","banana","duckHook","nuke","worm","gopher","money","champagne","ctrlZ","flag","clap","streaker","moon","flipBird","beer","portaPotty","whoopee","trophy","clubSnap","clown","slapshot","lifeRing"],"config":{"host":"localhost","port":9770,"units":"imperial","volume":0.7,"clipsEnabled":true,"debug":false,"demo":false,"calibrate":false,"surface":"turf","saturation":0.85,"contrast":1.15,"brightness":0.92,"maskBox":true,"autoClub":false,"sendBinary":false,"rotate":0,"mirror":false,"dirExaggerate":3,"leftCurveScale":0.5,"boxShiftFt":0,"puttMphMarks":[2,2.5,3,3.5,4,4.5],"puttArrowEvery":0.45,"puttBallZoneIn":2.5,"sideSpinPositiveIsRight":true,"curveRpm":1300,"bannerMs":3300,"clientName":"Floor FX Overlay","elevYdPerYd":1,"liePenalty":{"Tee":[0,0],"Fairway":[0,0],"Green":[0,0],"Fringe":[0.02,0.05],"Semi":[0.03,0.12],"FirstCut":[0.03,0.12],"Rough":[0.08,0.3],"DeepRough":[0.18,0.55],"Bunker":[0.12,0.45],"Sand":[0.12,0.45],"Hazard":[0.12,0.45],"Waste":[0.08,0.25]},"spinCarryLoss":0.1,"spinExtraRoll":0.06,"puttFtPerInchRise":1,"puttBreakFactor":0.6,"puttCupOffsetIn":"auto","puttUseSlope":false,"puttPastInches":17,"tracer":true,"showHud":true,"showInfo":true,"puttArrows":true,"puttMarkers":true,"puttCross":true,"puttSpotBackIn":0,"puttSpotSideIn":0,"puttLineToEdge":true,"puttKeepBoxDark":false,"boxIdleBright":1,"boxNoBallColor":"#ff2a2a","boxBallColor":"#3dff5a","boxFlashMs":350,"lockMode":"auto"},"carry":{"adult":{"Driver":230,"Wood3":210,"Wood5":195,"Hybrid3":190,"Hybrid4":180,"Iron4":175,"Iron5":168,"Iron6":158,"Iron7":148,"Iron8":138,"Iron9":127,"PitchingWedge":115,"GapWedge":102,"SandWedge":88,"LobWedge":70},"kid":{"Driver":140,"Wood3":125,"Wood5":115,"Hybrid4":110,"Iron5":100,"Iron6":95,"Iron7":88,"Iron8":80,"Iron9":72,"PitchingWedge":62,"GapWedge":55,"SandWedge":45,"LobWedge":35}},"mph":[2.5,3,3.5,4,4.5,5,5.5,6,6.5,7,7.5,8,8.5,9,9.5,10,10.5,11,11.5,12,12.5,13,13.5,14,14.5,15,15.5,16,16.5]}};
+/* ============================================================
+   DEFAULT SETTINGS (what the overlay uses when nothing is changed)
+   ============================================================ */
+const C = CATALOG.common.config;
+function defaults() {
+  return {
+    version: 1,
+    screen: { width: 1920, height: 1080, floorW: 8, floorH: 4.5, rotate: 0, mirror: false },
+    layout: { v: 8, box: { x: 0.5, y: 0.8, w: 360, h: 360, rot: 0 }, ball: { x: 0.5, y: 0.8 },
+              ruler: { ax: .3, ay: .5, bx: .3, by: .8, ft: 3 }, putt: { free: false, x: .5, y: .8, rot: null }, puttLabel: { free: false, x: .5, y: .12, rot: 0, size: 1 }, puttChart: { on: false, corner: 'bottom-left', x: .02, y: .55, rot: 0, size: .8, maxMph: 8 }, boxIn: { w: 18, h: 18 }, ballCenter: true },
+    panel: { corner: 'top-right', x: .7, y: .03, rot: 0, outline: true, outlineW: 7 },
+    hud: { corner: 'top-left', x: .02, y: .02, rot: 0, show: { name: true, hole: true, par: true, yds: true, toPar: true }, labels: { hole: 'Hole', par: 'Par', yds: 'yd', toPar: '' }, sep: ' · ', stacked: false },
+    background: { on: true, style: 'stripes', widthFt: 1.5, dir: 'target', angle: 0, light: '#58c23c', dark: '#2f8a22', strength: .45, grain: true, putting: true },
+    look: { fontAdult: 'Bangers', fontKid: 'Fredoka', infoScale: .75, hudScale: 1, bannerScale: 1, colors: {} },
+    config: { surface: 'turf', saturation: C.saturation, contrast: C.contrast, brightness: C.brightness, units: 'imperial', host: 'localhost', port: 9770,
+      maskBox: true, autoClub: false, tracer: true, showHud: true, showInfo: true, puttArrows: true, puttMarkers: true, puttCross: true,
+      puttFtPerInchRise: 1, puttPastInches: 17, puttMphMarks: [2, 2.5, 3, 3.5, 4, 4.5], puttMarkColor: '', puttMarkSize: 1, puttMarkLen: 1, puttMarkUnit: false, puttMarkSide: 'right', puttMarkFt: {}, puttMarkShiftIn: 0, puttMarkStretch: 1, puttMarkGap: 1, puttHideBox: true, puttDirLine: true, puttDirExaggerate: 4, puttDirStraightDeg: .5, puttRollCal: 'auto', puttRollCalMin: 3, puttRollCalReset: 0, puttUseMarkers: true, puttBallZoneIn: 2.5, leftCurveScale: .5, dirExaggerate: 3,
+      sideSpinPositiveIsRight: true, curveRpm: 1300, elevYdPerYd: 1, puttSpotBackIn: 0, puttSpotSideIn: 0, puttLineToEdge: true, puttKeepBoxDark: false, boxIdleBright: 1, boxNoBallColor: '#ff2a2a', boxBallColor: '#3dff5a', boxFlashMs: 350, lockMode: 'auto', liePenalty: JSON.parse(JSON.stringify(C.liePenalty)) },
+    putting: { stimp: 11, useGameStimp: true },
+    log: { reportTo: 'jgrund85@gmail.com', auto: false, anonymize: true },
+    animations: { disabled: [], photobomb: .15, bannerSeconds: 3.3, custom: [], area: { x: .5, y: .5, rot: 0, scale: 1 } },
+    sound: { master: 1, effects: true, mine: true, disabled: [], custom: [] },
+    lines: { adult: {}, kid: {}, onlyMine: false },
+    carry: { adult: {}, kid: {} },
+    showGrid: false
+  };
+}
+function deepMerge(a, b) { if (!b || typeof b !== 'object' || Array.isArray(b)) return b === undefined ? a : b;
+  const o = Array.isArray(a) ? [] : Object.assign({}, a); Object.keys(b).forEach(k => { o[k] = (a && typeof a[k] === 'object' && !Array.isArray(a[k]) && a[k] !== null) ? deepMerge(a[k], b[k]) : b[k]; }); return o; }
+let ST = deepMerge(defaults(), window.FLOORFX_SETTINGS || {});
+ST.showGrid = false;
+
+/* ============================================================
+   NAMES shown to people
+   ============================================================ */
+const EVENTS = { water: 'Water', ob: 'Out of bounds', lost: 'Lost ball', unplayable: 'Unplayable', bunker: 'Bunker', deepRough: 'Deep rough', rough: 'Rough',
+  fairway: 'Fairway off the tee', green: 'Green in regulation', slice: 'Slice', hook: 'Hook', bomb: 'Bomb drive', worm: 'Worm burner',
+  puttMade: 'Putt made', puttLong: 'Long putt made', lipOut: 'Lip-out', threePutt: '3-putt', gimme: 'Gimme', holeInOne: 'Hole in one',
+  albatross: 'Albatross', eagle: 'Eagle', birdie: 'Birdie', par: 'Par', bogey: 'Bogey', double: 'Double bogey', triplePlus: 'Triple or worse',
+  snowman: 'Snowman (8)', mulligan: 'Mulligan', turn: 'Next player up', holeStart: 'New hole', matchStart: 'Match start', pause: 'Paused', matchEnd: 'Match over' };
+const GAGS = { flush: 'Toilet flush swirl', shark: 'Shark fin', ducks: 'Rubber duck parade', policeTape: 'Police tape + sirens', window: 'Smashed window',
+  milk: 'Milk carton “MISSING”', uFO: 'UFO abducts the ball', beach: 'Beach umbrella + crab', snake: 'Snake', birds: 'Bird flock (adult: poop splat)',
+  eagle: 'Eagle swoop', dumpster: 'Dumpster fire', snowman: 'Melting snowman', tP: 'Toilet-paper streamers', poop: 'Steaming pile + flies', tomb: 'Tombstone R.I.P.',
+  banana: 'Banana flies the tracer', duckHook: 'Duck flies the tracer', nuke: 'Mushroom cloud', worm: 'Angry worm', gopher: 'Laughing gopher', money: 'Money rain',
+  champagne: 'Champagne pop', ctrlZ: 'Giant CTRL+Z', flag: 'Checkered flag', clap: 'Golf clap hands', streaker: 'Censored streaker', moon: 'Mooning butt',
+  flipBird: 'Flipping the bird', beer: 'Beer chug / juice box', portaPotty: 'Tipping porta-potty', whoopee: 'Whoopee cushion', trophy: 'Trophy',
+  clubSnap: 'Club snapped over the knee', clown: 'Clown pops out', slapshot: 'Hockey slapshot', lifeRing: 'Life ring', greenskeeper: 'Greenskeeper + string trimmer',
+  ripples: 'Water ripples', obTape: 'Flashing OB border + stakes', questionRain: '? rain', sand: 'Sand spray', grass: 'Tall grass', rainCloud: 'Rain cloud',
+  lightning: 'Lightning', sparkle: 'Sparkles', confetti: 'Confetti', fireworks: 'Fireworks', flames: 'Fire trail on the tracer', rewind: 'Rewind', burst: 'Burst' };
+const SOUNDS = { chime: 'Chime', sparkle: 'Sparkle', fanfare: 'Fanfare', sadTrombone: 'Sad trombone', splash: 'Splash', whistle: 'Referee whistle', airhorn: 'Air horn',
+  boing: 'Boing', thud: 'Thud', swoosh: 'Swoosh', cup: 'Ball in cup', rewind: 'Rewind', thunder: 'Thunder', tick: 'Lock tick', quack: 'Quack', tweet: 'Tweet',
+  screech: 'Eagle screech', flush: 'Toilet flush', siren: 'Siren', glass: 'Breaking glass', ufo: 'UFO', cork: 'Cork pop', clap: 'Golf clap', cash: 'Cash register',
+  laugh: 'Laugh', splat: 'Splat', boom: 'Boom', ooh: 'Crowd ooh', burp: 'Burp', glug: 'Glug', slideUp: 'Slide whistle up', slideDown: 'Slide whistle down',
+  rimshot: 'Rimshot', boo: 'Crowd boo', cheer: 'Crowd cheer', wolfWhistle: 'Wolf whistle', scratch: 'Record scratch', honk: 'Clown honk', snap: 'Snap',
+  pffft: 'Whoopee cushion', fart: 'Fart', trimmer: 'String trimmer' };
+const FONTS = ['Bangers', 'Fredoka', 'Impact', 'Arial Black', 'Arial', 'Verdana', 'Trebuchet MS', 'Tahoma', 'Segoe UI', 'Georgia', 'Comic Sans MS', 'Courier New'];
+const CLUBS = ['Driver', 'Wood3', 'Wood5', 'Hybrid3', 'Hybrid4', 'Iron4', 'Iron5', 'Iron6', 'Iron7', 'Iron8', 'Iron9', 'PitchingWedge', 'GapWedge', 'SandWedge', 'LobWedge'];
+const clubName = t => ({ Driver: 'Driver', PitchingWedge: 'Pitching wedge', GapWedge: 'Gap wedge', SandWedge: 'Sand wedge', LobWedge: 'Lob wedge' }[t] || t.replace(/^Wood(\d)/, '$1 Wood').replace(/^Hybrid(\d)/, '$1 Hybrid').replace(/^Iron(\d)/, '$1 Iron'));
+/* which events use each animation (from the overlay) */
+const USAGE = {}; ['adult', 'kid'].forEach(pr => Object.entries(CATALOG[pr].pools).forEach(([ev, list]) => list.forEach(ids => ids.forEach(id => {
+  USAGE[id] = USAGE[id] || { adult: new Set(), kid: new Set() }; USAGE[id][pr].add(ev); }))));
+CATALOG.adult.photobombs.flat().forEach(id => { USAGE[id] = USAGE[id] || { adult: new Set(), kid: new Set() }; USAGE[id].adult.add('photobomb'); });
+CATALOG.kid.photobombs.flat().forEach(id => { USAGE[id] = USAGE[id] || { adult: new Set(), kid: new Set() }; USAGE[id].kid.add('photobomb'); });
+
+/* ============================================================
+   SMALL HELPERS
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag);
+  Object.entries(attrs).forEach(([k, v]) => { if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'html') e.innerHTML = v; else if (v !== false && v != null) e.setAttribute(k, v); });
+  kids.flat().forEach(k => k != null && e.append(k.nodeType ? k : document.createTextNode(k))); return e; };
+const get = path => path.split('.').reduce((o, k) => o == null ? o : o[k], ST);
+function set(path, v) { const ks = path.split('.'); let o = ST; ks.slice(0, -1).forEach(k => { if (o[k] == null || typeof o[k] !== 'object') o[k] = {}; o = o[k]; }); o[ks[ks.length - 1]] = v; changed(); }
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const card = (title, ...kids) => h('div', { class: 'card' }, title ? h('h3', {}, title) : null, ...kids);
+const row = (label, control, help) => h('div', {}, h('div', { class: 'row' }, h('label', { class: 'l' }, label), control), help ? h('div', { class: 'help' }, help) : null);
+function toggle(path, onChange) { const i = h('input', { type: 'checkbox' }); i.checked = !!get(path); i.onchange = () => { set(path, i.checked); onChange && onChange(); }; return h('label', { class: 'switch' }, i, h('span')); }
+function slider(path, min, max, step, fmt = v => v, onChange) {
+  const v = h('span', { class: 'val' }, fmt(+get(path))), i = h('input', { type: 'range', min, max, step, value: get(path) });
+  i.oninput = () => { v.textContent = fmt(+i.value); set(path, +i.value); onChange && onChange(); }; return h('span', { class: 'row', style: 'margin:0' }, i, v); }
+function num(path, min, max, step = 1, onChange) { const i = h('input', { type: 'number', min, max, step, value: get(path) });
+  i.onchange = () => { const v = clamp(+i.value, min, max); i.value = v; set(path, v); onChange && onChange(); }; return i; }
+function select(path, opts, onChange) { const s = h('select', {}, ...opts.map(o => { const [v, t] = Array.isArray(o) ? o : [o, o]; const op = h('option', { value: v }, t); if (String(get(path)) === String(v)) op.selected = true; return op; }));
+  s.onchange = () => { const v = s.value; set(path, isNaN(+v) || v === '' ? v : +v); onChange && onChange(); }; return s; }
+function colorPick(path, def) { const i = h('input', { type: 'color', value: get(path) || def }); i.oninput = () => set(path, i.value);
+  return h('span', { class: 'row', style: 'margin:0' }, i, h('button', { class: 'small', onclick: () => { set(path, def); i.value = def; } }, 'Default')); }
+function chips(all, selected, onChange) { const wrap = h('div', { class: 'chips' });
+  Object.entries(all).forEach(([k, t]) => { const c = h('span', { class: 'chip' + (selected.includes(k) ? ' on' : '') }, t);
+    c.onclick = () => { const i = selected.indexOf(k); i >= 0 ? selected.splice(i, 1) : selected.push(k); c.classList.toggle('on'); onChange(selected); }; wrap.append(c); }); return wrap; }
+function textIn(path, width = 120) { const i = h('input', { type: 'text', value: get(path) ?? '', style: `width:${width}px` }); i.onchange = () => set(path, i.value); return i; }
+function rotCtl(path, extra = []) {   // quarter turns + fine angle
+  const cur = +get(path) || 0, b = (t, v) => h('button', { class: cur === v ? 'primary small' : 'small', onclick: () => { set(path, v); render(); } }, t);
+  return h('div', {}, h('div', { class: 'row' }, b('Normal', 0), b('Turned 90° ↻', 90), b('Upside down 180°', 180), b('Turned 90° ↺', -90), ...extra),
+    row('Fine angle', slider(path, -180, 180, 1, v => (+v || 0) + '°'))); }
+const status = (t, cls = '') => { const s = $('status'); s.textContent = t; s.className = cls; };
+
+/* ============================================================
+   SAVING: writes settings.js straight into the Floor FX folder
+   (Chrome / Edge). Other browsers: downloads settings.js to copy in.
+   ============================================================ */
+let DIR = null;
+const FS_OK = 'showDirectoryPicker' in window;
+const idb = (mode, fn) => new Promise((res, rej) => { const r = indexedDB.open('ffx-studio-public', 1); r.onupgradeneeded = () => r.result.createObjectStore('h');
+  r.onsuccess = () => { const tx = r.result.transaction('h', mode), st = tx.objectStore('h'), q = fn(st); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }; r.onerror = () => rej(r.error); });
+async function hasOverlay(d) { try { await d.getFileHandle('floorfx.html'); return d; } catch (e) {}
+  for (const sub of ['FloorFX', 'Floor FX', 'pureplay-floorfx']) { try { const c = await d.getDirectoryHandle(sub); await c.getFileHandle('floorfx.html'); return c; } catch (e) {} }
+  return null; }
+async function connectFolder() {
+  if (!FS_OK) { status('This browser can’t save into folders. Use Chrome or Edge — or use “Download settings.js” on the Save page.', 'warn'); return; }
+  try {
+    let d = null;
+    // 1) try the folder remembered from last time; if it moved, was replaced or no longer has floorfx.html, forget it
+    const old = await idb('readonly', s => s.get('dir')).catch(() => null);
+    if (old) { try { if ((await old.requestPermission({ mode: 'readwrite' })) === 'granted') d = await hasOverlay(old); } catch (e) {}
+      if (!d) await idb('readwrite', s => s.delete('dir')).catch(() => {}); }
+    // 2) otherwise always open the folder picker
+    if (!d) { const picked = await showDirectoryPicker({ mode: 'readwrite' }); d = await hasOverlay(picked);
+      if (!d) { DIR = null; status('“' + picked.name + '” doesn’t have floorfx.html in it. Click “Connect Floor FX folder” again and pick the folder that has floorfx.html and this Studio file.', 'bad'); return; } }
+    DIR = d; await idb('readwrite', s => s.put(d, 'dir')).catch(() => {});
+    $('btnSave').disabled = false; $('btnFolder').textContent = '📁 Folder connected'; status('Connected to “' + DIR.name + '”. Changes save automatically.', 'ok');
+    if (window.FLOORFX_SETTINGS_MISSING) await save();
+  } catch (e) { if (e.name !== 'AbortError') status('Could not connect: ' + e.message, 'bad'); }
+}
+async function dirFor(path, create = true) { let d = DIR; for (const p of path.split('/').filter(Boolean)) d = await d.getDirectoryHandle(p, { create }); return d; }
+async function writeFile(path, data) { const parts = path.split('/'), name = parts.pop(), d = await dirFor(parts.join('/'));
+  const fh = await d.getFileHandle(name, { create: true }), w = await fh.createWritable(); await w.write(data); await w.close(); }
+async function deleteFile(path) { if (!DIR || typeof path !== 'string' || !/^(custom\/(sounds|animations|fonts)|logs)\/[\w.\-]+$/.test(path)) return; try { const parts = path.split('/'), name = parts.pop(); await (await dirFor(parts.join('/'), false)).removeEntry(name); } catch (e) {} }
+function settingsForOverlay() {
+  const o = JSON.parse(JSON.stringify(ST)); applyBoxInches(o); o.savedAt = new Date().toISOString(); return o; }
+const settingsJS = o => '// Floor FX settings — made by Floor FX Studio. Edit with the Studio, not by hand.\nwindow.FLOORFX_SETTINGS = ' + JSON.stringify(o, null, 1) + ';\n';
+async function save() {
+  const o = settingsForOverlay();
+  if (!DIR) { if (!FS_OK) return; status('Not saved yet — connect the Floor FX folder first.', 'warn'); return; }
+  try { await writeFile('settings.js', settingsJS(o)); await writeFile('backups/settings-latest.json', JSON.stringify(o, null, 1));
+    status('Saved ' + new Date().toLocaleTimeString() + ' — the projector updates in about 2 seconds.', 'ok'); dirty = false;
+  } catch (e) { status('Save failed: ' + e.message + ' (click “Connect Floor FX folder” again)', 'bad'); }
+}
+function download(name, text) { const a = h('a', { href: URL.createObjectURL(new Blob([text])), download: name }); document.body.append(a); a.click(); a.remove(); }
+async function addFile(kind, accept) {   // copy a user file into custom/<kind>/ and return its relative path
+  if (!DIR && FS_OK) { status('Connect the Floor FX folder first so the file can be copied into it.', 'warn'); return null; }
+  return new Promise(res => { const fp = $('filePick'); fp.accept = accept; fp.value = '';
+    fp.onchange = async () => { const f = fp.files[0]; if (!f) return res(null);
+      const safe = f.name.replace(/[^\w.\-]+/g, '_'), path = `custom/${kind}/${safe}`;
+      if (DIR) { try { await writeFile(path, f); status('Added ' + f.name, 'ok'); } catch (e) { status('Could not copy file: ' + e.message, 'bad'); return res(null); } }
+      else status(`Copy ${f.name} into the folder custom/${kind}/ yourself (this browser can’t do it).`, 'warn');
+      res({ path, name: f.name }); }; fp.click(); }); }
+
+/* ============================================================
+   CHANGE HANDLING: preview + auto-save
+   ============================================================ */
+let dirty = false, pvTimer, saveTimer;
+function changed() {
+  dirty = true; clearTimeout(pvTimer); pvTimer = setTimeout(pushPreview, 450);
+  if ($('autosave').checked && DIR) { clearTimeout(saveTimer); saveTimer = setTimeout(save, 1000); } else if (DIR) status('Unsaved changes — click Save.', 'warn');
+  if (typeof drawLayout === 'function' && $('layoutCv')) drawLayout();
+}
+let pvReady = false;
+function pushPreview() { const f = $('pv'); if (!f.contentWindow) return; f.contentWindow.postMessage({ type: 'ffx-preview', settings: settingsForOverlay() }, '*'); }
+function pv(msg) { const f = $('pv'); f.contentWindow && f.contentWindow.postMessage(msg, '*'); }
+addEventListener('message', e => { if (e.data && e.data.type === 'ffx-ready') pvReady = true; });
+function loadPreview() { $('pv').src = `floorfx.html?preview=1&profile=${$('pvProfile').value}`; setTimeout(pushPreview, 700); }
+function sizePreview() { const box = $('pvBox'); box.style.height = (box.clientWidth * ST.screen.height / ST.screen.width) + 'px'; }
+
+/* ============================================================
+   GEOMETRY (same math as the overlay)
+   ============================================================ */
+const ppfX = (o = ST) => o.screen.width / o.screen.floorW, ppfY = (o = ST) => o.screen.height / o.screen.floorH;
+const ppfAlong = (ux, uy, o = ST) => 1 / Math.hypot(ux / ppfX(o), uy / ppfY(o));
+function applyBoxInches(o = ST) {   // box size is edited in inches; the overlay wants pixels
+  const b = o.layout.box, a = b.rot * Math.PI / 180;
+  b.w = o.layout.boxIn.w / 12 * ppfAlong(Math.cos(a), Math.sin(a), o); b.h = o.layout.boxIn.h / 12 * ppfAlong(-Math.sin(a), Math.cos(a), o);
+  if (o.layout.ballCenter) o.layout.ball = { x: b.x, y: b.y };
+}
+function boxExtent() { applyBoxInches(); const b = ST.layout.box, a = b.rot * Math.PI / 180;
+  return [Math.abs(b.w * Math.cos(a)) + Math.abs(b.h * Math.sin(a)), Math.abs(b.w * Math.sin(a)) + Math.abs(b.h * Math.cos(a))]; }
+
+/* ============================================================
+   PAGES
+   ============================================================ */
+const PAGES = [
+  ['start', '🏁 Start here'], ['screen', '🖥️ Projector & screen'], ['layout', '🎯 Hitting box & layout'], ['putting', '🟢 Putting & calibration'],
+  ['look', '🎨 Fonts, colors & size'], ['anims', '🎬 Animations'], ['sounds', '🔊 Sounds'], ['lines', '💬 Phrases'],
+  ['shots', '🏌️ Shots, clubs & lies'], ['connect', '🔌 OBS & Pureplay'], ['log', '🧾 Problem log'], ['save', '💾 Save, backup & reset']
+];
+let page = 'start';
+function nav() { $('nav').innerHTML = ''; $('nav').append(UX_SEARCH || (UX_SEARCH = uxSearchBox())); PAGES.forEach(([id, t]) => $('nav').append(h('button', { class: page === id ? 'on' : '', onclick: () => { page = id; render(); } }, t))); }
+setTimeout(() => { try { if (ST.log && ST.log.auto) recStart(); } catch (e) {} }, 1500);
+let UX_SEARCH = null;
+function render() { nav(); const m = $('main'); m.innerHTML = ''; m.scrollTop = 0; (P[page] || P.start)(m); try { uxPolish(m); } catch (e) { console.warn(e); } }
+/* ============================================================
+   EASIER TO FIND: fold-away cards, sensible order, "Find a setting" search, quick links
+   (display only: nothing here changes how settings are saved or used)
+   ============================================================ */
+const UX_CLOSED_KEY = 'ffxstudio.closedCards';
+const UX_ADVANCED = ['Projection tone', 'Club carry yardages', 'Lie penalties', 'Club auto-select', 'Keep the hitting area dark', 'Uphill / downhill rule', 'Animations area', 'Flip the picture', 'Live view'];
+const uxClosed = (() => { try { return JSON.parse(localStorage.getItem(UX_CLOSED_KEY) || 'null'); } catch (e) { return null; } })();
+const UX_STATE = uxClosed || Object.fromEntries(UX_ADVANCED.map(t => [t, true]));
+const uxKey = t => (UX_ADVANCED.find(a => t.startsWith(a)) || t);
+const UX_ORDER = {
+  putting: ['Step 1', 'Step 2 —', 'Step 2b', 'Uphill', 'What shows on the putt line', 'Putting spot', 'Which way did my putt start', 'Putt chart on the floor', 'Try it'],
+  look: ['What are you projecting onto', 'Floor background', 'Colors', 'Fonts', 'Text size', 'Projection tone'],
+  layout: ['Which way is the target', 'Hitting box size', 'Put the hitting box', 'Ball spot', 'Ball detected', 'Info box', 'Player / hole tab', 'Putting cross', 'Putt read', 'Animations area', 'Keep the hitting area dark']
+};
+const UX_RENAME = { 'Step 1 — check the floor size with a tape measure': '1 · Check the floor size (tape measure)', 'Step 2 — green speed': '2 · Green speed (stimp)',
+  'Step 2b — learn Pureplay’s real green speed': '3 · Learn Pureplay’s real green speed', 'Uphill / downhill rule': '4 · Uphill / downhill rule (advanced)' };
+function uxPolish(m) {
+  const order = UX_ORDER[page];
+  if (order) {
+    const titled = [...m.children].filter(c => c.classList.contains('card') && c.querySelector(':scope > h3'));
+    const rank = c => { const t = c.querySelector(':scope > h3').textContent; const i = order.findIndex(o => t.startsWith(o)); return i < 0 ? 99 : i; };
+    titled.slice().sort((a, b) => rank(a) - rank(b)).forEach(c => m.appendChild(c));
+  }
+  m.querySelectorAll(':scope > .card > h3').forEach(h3 => {
+    const orig = h3.dataset.t || h3.textContent; h3.dataset.t = orig; if (UX_RENAME[orig]) h3.textContent = UX_RENAME[orig];
+    const c = h3.parentElement, k = uxKey(orig);
+    if (UX_STATE[k]) c.classList.add('closed');
+    h3.title = 'Click to fold or unfold';
+    h3.onclick = () => { c.classList.toggle('closed'); UX_STATE[k] = c.classList.contains('closed'); try { localStorage.setItem(UX_CLOSED_KEY, JSON.stringify(UX_STATE)); } catch (e) {} if (page === 'layout') drawLayout(); };
+  });
+}
+const UX_INDEX = [
+  ['layout', 'Which way is the target', 'hitting box direction arrow target left right aim'], ['layout', 'Hitting box size', 'hitting box size inches width depth protee mat'],
+  ['layout', 'Put the hitting box', 'move hitting box position nudge corner'], ['layout', 'Ball detected', 'ball red flashing solid lock launch monitor colors'],
+  ['layout', 'Info box', 'info box yardage panel move turn rotate size outline border'], ['layout', 'Player / hole tab', 'player name hole par yards tab hud move rotate words'],
+  ['layout', 'Putting cross', 'putting cross putt line position move independent direction'], ['layout', 'Putt read', 'putt read ft mph label move'],
+  ['layout', 'Animations area', 'animations banners area move turn shrink upside down'], ['screen', 'Projector resolution', 'projector resolution aspect ratio 1080 4k'],
+  ['screen', 'Size of the picture', 'floor size feet projection width height'], ['screen', 'Flip the picture', 'flip mirror rotate projector upside down'],
+  ['putting', 'Step 1', 'measure tape floor calibrate feet putting distance'], ['putting', 'Step 2 —', 'stimp green speed game stimp follow'],
+  ['putting', 'Step 2b', 'learn green speed calibrate rolls farther shorter reset'], ['putting', 'Uphill', 'uphill downhill elevation cup height inch foot rule'],
+  ['putting', 'What shows on the putt line', 'mph markers arrows rolling speed marker spots hide box cross'], ['putting', 'Putting spot', 'putting spot behind box cross back side'],
+  ['putting', 'Which way did my putt start', 'putt start line direction left right straight angle'], ['putting', 'Putt chart on the floor', 'putt chart table stimp show floor'],
+  ['look', 'What are you projecting onto', 'black turf green turf dark mat screen surface preset'], ['look', 'Floor background', 'striped fairway stripes checker background on off'],
+  ['look', 'Colors', 'colors theme'], ['look', 'Fonts', 'font typeface'], ['look', 'Text size', 'text size bigger smaller'], ['look', 'Projection tone', 'brightness contrast saturation units meters'],
+  ['anims', 'My own animations', 'my own animation gif video picture upload custom'], ['anims', 'Built-in animations', 'built-in animations on off gags test'], ['anims', 'General', 'photobomb banner seconds'],
+  ['sounds', 'My own sounds', 'my own sounds voice clips upload mp3 custom'], ['sounds', 'Built-in sound effects', 'sound effects on off'], ['sounds', 'Main controls', 'volume mute sound'],
+  ['lines', '', 'phrases words jokes text banners'], ['shots', 'Shot tracer', 'tracer shot line curve'], ['shots', 'Club carry', 'club carry yardages suggestions'],
+  ['shots', 'Lie penalties', 'rough sand bunker plays like penalty'], ['connect', 'Addresses for OBS', 'obs browser source url address setup'], ['connect', 'Pureplay', 'pureplay connect pair approve'],
+  ['log', 'Recorder', 'problem log bug report record debug'], ['save', 'Backup', 'backup restore'], ['save', 'Reset', 'reset defaults start over']
+];
+function uxJump(pg, title) {
+  page = pg; render();
+  if (!title) return;
+  const c = [...$('main').querySelectorAll('.card')].find(x => { const h = x.querySelector(':scope > h3'); return h && (h.dataset.t || h.textContent).startsWith(title); });
+  if (c) { c.classList.remove('closed'); c.scrollIntoView({ behavior: 'smooth', block: 'start' }); c.style.outline = '2px solid var(--acc)'; setTimeout(() => c.style.outline = '', 2200); if (pg === 'layout') drawLayout(); }
+}
+function uxSearchBox() {
+  const wrap = h('div', { style: 'padding:10px 14px 4px' }), inp = h('input', { type: 'search', placeholder: '🔎 Find a setting…', style: 'width:100%' }), res = h('div', {});
+  inp.oninput = () => { res.innerHTML = ''; const q = inp.value.trim().toLowerCase(); if (q.length < 2) return;
+    const words = q.split(/\s+/), hits = UX_INDEX.filter(([pg, t, kw]) => words.every(w => (t + ' ' + kw + ' ' + (PAGES.find(p => p[0] === pg) || ['', ''])[1]).toLowerCase().includes(w))).slice(0, 8);
+    if (!hits.length) res.append(h('div', { class: 'help', style: 'padding:6px 6px' }, 'Nothing found — try another word.'));
+    hits.forEach(([pg, t]) => res.append(h('button', { class: 'small', style: 'display:block;width:100%;text-align:left;margin:4px 0', onclick: () => { inp.value = ''; res.innerHTML = ''; uxJump(pg, t); } },
+      ((t && ((Object.entries(UX_RENAME).find(([k]) => k.startsWith(t)) || [])[1] || t)) || (PAGES.find(p => p[0] === pg) || ['', pg])[1]) + '  ·  ' + (PAGES.find(p => p[0] === pg) || ['', pg])[1].replace(/^\S+\s/, '')))); };
+  wrap.append(inp, res); return wrap;
+}
+const UX_QUICK = [['🎯 Line up the hitting box with my mat', 'layout', 'Hitting box size'], ['📏 Measure the floor so putts are the right length', 'putting', 'Step 1'],
+  ['🟢 Set green speed (stimp)', 'putting', 'Step 2 —'], ['📍 Move or turn the info box / player tab', 'layout', 'Info box'], ['⬛ Black or green turf', 'look', 'What are you projecting onto'],
+  ['🌱 Striped fairway on/off', 'look', 'Floor background'], ['🎬 Add my own animation', 'anims', 'My own animations'], ['🔊 Add my own sound', 'sounds', 'My own sounds'],
+  ['🧾 Something went wrong — make a log', 'log', 'Recorder'], ['🔌 Set up OBS', 'connect', 'Set up OBS']];
+
+const P = {};
+
+P.start = m => {
+  m.append(h('h2', {}, 'Welcome to Floor FX Studio'), h('p', { class: 'lead' }, 'Change how your floor projection looks and sounds. No code needed.'));
+  if (!FS_OK) m.append(h('div', { class: 'note' }, 'Tip: open this file in Google Chrome or Microsoft Edge. Then the Studio can save straight into your Floor FX folder.'));
+  m.append(card('I want to…', h('div', { class: 'help' }, 'Jump straight to the setting. Or type in “Find a setting” at the top left. Tip: click any card title to fold it away.'),
+    h('div', { class: 'row', style: 'flex-wrap:wrap' }, ...UX_QUICK.map(([t, pg, ct]) => h('button', { class: 'small', onclick: () => uxJump(pg, ct) }, t)))));
+  m.append(card('3 quick steps', h('ol', { class: 'steps' },
+    h('li', {}, 'Click ', h('b', {}, '📁 Connect Floor FX folder'), ' at the top and choose the folder that has ', h('code', {}, 'floorfx.html'), ' in it (the same folder this Studio file is in). Click “Allow”/“Edit files” when asked.'),
+    h('li', {}, 'Go through the pages on the left. Every change shows up in the preview on the right.'),
+    h('li', {}, 'With ', h('b', {}, 'Auto-save'), ' on, OBS and your projector update by themselves about 2 seconds after each change.'))),
+    card('Good to know', h('ul', {},
+      h('li', {}, 'Nothing you do here can break the overlay. If something looks wrong, use ', h('b', {}, 'Save, backup & reset → Reset everything'), '.'),
+      h('li', {}, 'A backup is saved every time in ', h('code', {}, 'backups/settings-latest.json'), '.'),
+      h('li', {}, 'Your own sounds, pictures, GIFs, videos and fonts get copied into the ', h('code', {}, 'custom'), ' folder for you.'))),
+    card('About', h('div', {}, 'Floor FX © 2026 Josh Grund. Free for personal and noncommercial use under the PolyForm Noncommercial License 1.0.0 — see LICENSE.md. Selling it or using it commercially requires permission.')));
+};
+
+P.screen = m => {
+  m.append(h('h2', {}, 'Projector & screen'), h('p', { class: 'lead' }, 'Match these to your projector. If you change projectors, change these.'));
+  const presets = [['1920x1080', '1920 × 1080 — 1080p (16:9)'], ['1280x720', '1280 × 720 — 720p (16:9)'], ['3840x2160', '3840 × 2160 — 4K (16:9)'],
+    ['1920x1200', '1920 × 1200 — WUXGA (16:10)'], ['1280x800', '1280 × 800 — WXGA (16:10)'], ['1440x900', '1440 × 900 (16:10)'], ['1024x768', '1024 × 768 — XGA (4:3)'],
+    ['1400x1050', '1400 × 1050 — SXGA+ (4:3)'], ['2560x1080', '2560 × 1080 — ultrawide (21:9)'], ['custom', 'Something else…']];
+  const cur = `${ST.screen.width}x${ST.screen.height}`, isPreset = presets.some(p => p[0] === cur);
+  const sel = h('select', {}, ...presets.map(([v, t]) => { const o = h('option', { value: v }, t); if (v === (isPreset ? cur : 'custom')) o.selected = true; return o; }));
+  const custom = h('span', { class: 'row' + (isPreset ? ' hide' : ''), style: 'margin:0' }, num('screen.width', 320, 7680, 1, () => { sizePreview(); }), '×', num('screen.height', 240, 4320, 1, () => { sizePreview(); }));
+  sel.onchange = () => { if (sel.value === 'custom') { custom.classList.remove('hide'); return; } custom.classList.add('hide'); const [w, hh] = sel.value.split('x').map(Number);
+    ST.screen.width = w; ST.screen.height = hh; sizePreview(); changed(); render(); };
+  const g = (a, b) => b ? g(b, a % b) : a, gg = g(ST.screen.width, ST.screen.height);
+  m.append(card('Projector resolution', row('Resolution', h('span', { class: 'row', style: 'margin:0' }, sel, custom),
+      `Aspect ratio ${ST.screen.width / gg}:${ST.screen.height / gg}. In OBS, set the browser source and the canvas (Settings → Video) to this same size.`)),
+    card('Size of the picture on your floor', h('div', { class: 'help' }, 'Measure the whole projected picture on the turf with a tape measure. This makes putts and the hitting box real-size.'),
+      row('Picture width (feet)', num('screen.floorW', 1, 40, .05)), row('Picture height (feet)', num('screen.floorH', 1, 30, .05)),
+      h('div', { class: 'help' }, `Right now: ${(ST.screen.width / ST.screen.floorW).toFixed(0)} pixels per foot across, ${(ST.screen.height / ST.screen.floorH).toFixed(0)} down. Use “Putting & calibration” to check it with a 1-foot grid.`)),
+    card('Flip the picture', row('Turn upside-down (180°)', toggle('screen.rotate', () => { ST.screen.rotate = ST.screen.rotate ? 180 : 0; changed(); }), 'Use if the projector is mounted on the other side of the mat.'),
+      row('Mirror left/right', toggle('screen.mirror'), 'Use if everything is backwards, like in a mirror.')));
+};
+
+/* ---------- LAYOUT EDITOR ---------- */
+let drag = null;
+const bboxOf = (w, h, rot) => { const a = (+rot || 0) * Math.PI / 180; return [Math.abs(w * Math.cos(a)) + Math.abs(h * Math.sin(a)), Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a))]; };
+function placedRect(cfg, w, h) {   // same placement rule as the overlay: corner preset or custom top-left, kept on screen
+  const Wd = ST.screen.width, Hd = ST.screen.height, [bw, bh] = bboxOf(w, h, cfg.rot), pos = cfg.corner || 'top-right', m = 30;
+  let x, y; if (pos === 'custom') { x = (cfg.x ?? .7) * Wd; y = (cfg.y ?? .03) * Hd; }
+  else { x = pos.includes('right') ? Wd - m - bw : pos.includes('left') ? m : (Wd - bw) / 2; y = pos.includes('top') ? m : pos.includes('bottom') ? Hd - m - bh : (Hd - bh) / 2; }
+  x = clamp(x, 0, Math.max(0, Wd - bw)); y = clamp(y, 0, Math.max(0, Hd - bh)); return { x, y, w: bw, h: bh, rot: +cfg.rot || 0 };
+}
+function panelRect() { const k = ST.screen.height / 1080, s = (ST.look.infoScale || 1) * k; return placedRect(ST.panel, 940 * s, 610 * s); }
+function hudRect() { const k = ST.screen.height / 1080, s = (ST.look.hudScale || 1) * k, n = ['name', 'hole', 'par', 'yds', 'toPar'].filter(f => ST.hud.show[f] !== false).length || 1;
+  return ST.hud.stacked ? placedRect(ST.hud, 360 * s, 56 * n * s) : placedRect(ST.hud, (90 + 150 * n) * s, 56 * s); }
+function plabelRect() { const L = ST.layout.puttLabel, k = ST.screen.height / 1080, z = (L.size || 1) * k, [bw, bh] = bboxOf(480 * z, 150 * z, L.rot);
+  return { x: L.x * ST.screen.width - bw / 2, y: L.y * ST.screen.height - bh / 2, w: bw, h: bh, rot: +L.rot || 0 }; }
+function pchartRect() { const C = ST.layout.puttChart, k = ST.screen.height / 1080, z = (C.size || .8) * k, rows = Math.round(((C.maxMph || 8) - 2) / .5) + 1;
+  return placedRect(C, 290 * z, (70 + 38 * rows) * z); }
+function puttSpotPx() {
+  const L = ST.layout, Wd = ST.screen.width, Hd = ST.screen.height;
+  if (L.putt && L.putt.free) { const a = puttRotOf() * Math.PI / 180; return { x: L.putt.x * Wd, y: L.putt.y * Hd, a }; }
+  const b = L.box, a = b.rot * Math.PI / 180, fx = Math.sin(a), fy = -Math.cos(a), rx = Math.cos(a), ry = Math.sin(a);
+  const back = (ST.config.puttSpotBackIn || 0) / 12 * ppfAlong(fx, fy), side = (ST.config.puttSpotSideIn || 0) / 12 * ppfAlong(rx, ry);
+  return { x: b.x * Wd - fx * back + rx * side, y: b.y * Hd - fy * back + ry * side, a };
+}
+const puttRotOf = () => { const p = ST.layout.putt; return p && p.free && p.rot != null && isFinite(p.rot) ? +p.rot : ST.layout.box.rot; };
+function areaCorners() { const A = ST.animations.area, Wd = ST.screen.width, Hd = ST.screen.height, a = (+A.rot || 0) * Math.PI / 180, s = +A.scale || 1, cx = A.x * Wd, cy = A.y * Hd;
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => { const x = u * Wd / 2 * s, y = v * Hd / 2 * s; return [cx + x * Math.cos(a) - y * Math.sin(a), cy + x * Math.sin(a) + y * Math.cos(a)]; }); }
+function drawTag(g, k, r, color, label) {   // rotated outline + "up" arrow showing which way the text reads
+  g.save(); g.strokeStyle = color; g.lineWidth = 2; g.fillStyle = color.replace(')', ',.12)').replace('rgb', 'rgba');
+  g.strokeRect(r.x * k, r.y * k, r.w * k, r.h * k); g.globalAlpha = .12; g.fillStyle = color; g.fillRect(r.x * k, r.y * k, r.w * k, r.h * k); g.globalAlpha = 1;
+  g.translate((r.x + r.w / 2) * k, (r.y + r.h / 2) * k); g.rotate(r.rot * Math.PI / 180);
+  g.fillStyle = color; g.font = 'bold 12px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label, 0, 0);
+  g.beginPath(); g.moveTo(0, -14); g.lineTo(-6, -8); g.lineTo(6, -8); g.fill(); g.restore();
+}
+function drawLayout() {
+  const cv = $('layoutCv'); if (!cv) return; applyBoxInches();
+  const Wd = ST.screen.width, Hd = ST.screen.height, k = cv.width / Wd, g = cv.getContext('2d');
+  cv.height = Math.round(Hd * k); g.clearRect(0, 0, cv.width, cv.height);
+  // floor background preview
+  const BGs = ST.background || {};
+  g.fillStyle = '#0a0c0f'; g.fillRect(0, 0, cv.width, cv.height);
+  if (BGs.on !== false && BGs.style && BGs.style !== 'off') { g.save(); g.globalAlpha = (BGs.strength ?? .45) * .8; const a = (BGs.dir === 'target' ? ST.layout.box.rot : +BGs.angle || 0) * Math.PI / 180, w = (BGs.widthFt || 2) * ppfAlong(Math.cos(a), Math.sin(a)) * k, R = cv.width;
+    g.translate(cv.width / 2, cv.height / 2); g.rotate(a); for (let i = -Math.ceil(R / w); i <= Math.ceil(R / w); i++) for (let j = -Math.ceil(R / w); j <= Math.ceil(R / w); j++) {
+      const on = BGs.style === 'checker' ? (i + j) & 1 : i & 1; if (BGs.style !== 'checker' && j > 0) break;
+      g.fillStyle = on ? BGs.light : BGs.dark; BGs.style === 'checker' ? g.fillRect(i * w, j * w, w + 1, w + 1) : g.fillRect(i * w, -R, w + 1, 2 * R); } g.restore();
+  } else { g.fillStyle = '#0a0c0f'; g.fillRect(0, 0, cv.width, cv.height); }
+  g.strokeStyle = 'rgba(255,255,255,.09)'; g.lineWidth = 1;
+  for (let x = 0; x <= Wd; x += ppfX()) { g.beginPath(); g.moveTo(x * k, 0); g.lineTo(x * k, cv.height); g.stroke(); }
+  for (let y = 0; y <= Hd; y += ppfY()) { g.beginPath(); g.moveTo(0, y * k); g.lineTo(cv.width, y * k); g.stroke(); }
+  // animation area
+  const ac = areaCorners(); g.save(); g.setLineDash([10, 6]); g.strokeStyle = '#ff9bf0'; g.lineWidth = 2; g.beginPath(); ac.forEach(([x, y], i) => i ? g.lineTo(x * k, y * k) : g.moveTo(x * k, y * k)); g.closePath(); g.stroke(); g.setLineDash([]);
+  const A = ST.animations.area; g.translate(A.x * Wd * k, A.y * Hd * k); g.rotate((+A.rot || 0) * Math.PI / 180); g.fillStyle = '#ff9bf0'; g.font = 'bold 12px sans-serif'; g.textAlign = 'center';
+  g.fillText('ANIMATIONS AREA (drag the middle)', 0, -Hd * (+A.scale || 1) / 2 * k + 16); g.beginPath(); g.arc(0, 0, 9, 0, 7); g.fill(); g.restore();
+  // putt line + cross
+  const b = ST.layout.box, a = b.rot * Math.PI / 180, cx = b.x * Wd, cy = b.y * Hd, P = puttSpotPx(), fx = Math.sin(P.a), fy = -Math.cos(P.a);
+  const room = (ox, oy) => { const ts = []; if (fx < -1e-6) ts.push((40 - ox) / fx); if (fx > 1e-6) ts.push((Wd - 40 - ox) / fx); if (fy < -1e-6) ts.push((40 - oy) / fy); if (fy > 1e-6) ts.push((Hd - 40 - oy) / fy); return Math.max(0, Math.min(...ts)); };
+  const sx = P.x, sy = P.y, pr = room(sx, sy);
+  g.setLineDash([8, 6]); g.strokeStyle = '#fff200'; g.lineWidth = 3; g.beginPath(); g.moveTo(sx * k, sy * k); g.lineTo((sx + fx * pr) * k, (sy + fy * pr) * k); g.stroke(); g.setLineDash([]);
+  g.strokeStyle = '#fff200'; g.lineWidth = 3; g.beginPath(); g.moveTo(sx * k - 12, sy * k); g.lineTo(sx * k + 12, sy * k); g.moveTo(sx * k, sy * k - 12); g.lineTo(sx * k, sy * k + 12); g.stroke();
+  if (ST.layout.putt.free) { g.fillStyle = '#fff200'; g.font = 'bold 12px sans-serif'; g.textAlign = 'center'; g.fillText('PUTT (drag me)', sx * k, sy * k + 26); }
+  const puttFt = pr / ppfAlong(fx, fy);
+  // info box + player/hole tab
+  if (ST.config.showInfo !== false) drawTag(g, k, panelRect(), '#3dd6c6', 'INFO BOX (drag me)');
+  if (ST.config.showHud !== false) drawTag(g, k, hudRect(), '#ffb000', 'PLAYER / HOLE (drag me)');
+  if (ST.layout.puttLabel.free) drawTag(g, k, plabelRect(), '#fff200', 'PUTT FT · MPH (drag me)');
+  if (ST.layout.puttChart.on) drawTag(g, k, pchartRect(), '#b78cff', 'PUTT CHART (drag me)');
+  // box
+  g.save(); g.translate(cx * k, cy * k); g.rotate(a); g.strokeStyle = '#7ee07e'; g.lineWidth = 3; g.strokeRect(-b.w / 2 * k, -b.h / 2 * k, b.w * k, b.h * k);
+  g.fillStyle = 'rgba(126,224,126,.15)'; g.fillRect(-b.w / 2 * k, -b.h / 2 * k, b.w * k, b.h * k);
+  g.fillStyle = '#7ee07e'; g.beginPath(); g.moveTo(0, (-b.h / 2 - 34) * k - 6); g.lineTo(-9, (-b.h / 2 - 10) * k); g.lineTo(9, (-b.h / 2 - 10) * k); g.fill(); g.restore();
+  g.fillStyle = '#7ee07e'; g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.fillText('HITTING BOX (drag me)', cx * k, (cy * k) + 4);
+  if (!ST.layout.ballCenter) { const bx = ST.layout.ball.x * Wd * k, by = ST.layout.ball.y * Hd * k; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(bx, by, 7, 0, 7); g.moveTo(bx - 12, by); g.lineTo(bx + 12, by); g.moveTo(bx, by - 12); g.lineTo(bx, by + 12); g.stroke(); }
+  g.textAlign = 'left'; const info = $('layoutInfo');
+  const off = sx < 40 || sx > Wd - 40 || sy < 40 || sy > Hd - 40;
+  if (info) { info.textContent = off ? '⚠ The putting cross is off the picture — drag it back, or move the hitting box / reduce “Behind the box center”.'
+    : `Putting line from the yellow cross: ${puttFt.toFixed(1)} ft. Grid squares = 1 ft. Arrows on the info box and player tab show which way is “up” for the text.`; info.style.color = off ? '#ffb000' : ''; }
+}
+function layoutHit(x, y) {   // x,y in screen pixels
+  const Wd = ST.screen.width, Hd = ST.screen.height, b = ST.layout.box, a = -b.rot * Math.PI / 180, dx = x - b.x * Wd, dy = y - b.y * Hd;
+  const lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a);
+  const inR = r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+  if (ST.layout.putt.free) { const P = puttSpotPx(); if (Math.hypot(x - P.x, y - P.y) < 40) return { k: 'putt' }; }
+  if (!ST.layout.ballCenter && Math.hypot(x - ST.layout.ball.x * Wd, y - ST.layout.ball.y * Hd) < 30) return { k: 'ball' };
+  if (Math.abs(lx) <= b.w / 2 + 10 && Math.abs(ly) <= b.h / 2 + 10) return { k: 'box', ox: dx, oy: dy };
+  if (ST.layout.puttChart.on) { const r = pchartRect(); if (inR(r)) return { k: 'pchart', ox: x - r.x, oy: y - r.y }; }
+  if (ST.layout.puttLabel.free) { const r = plabelRect(); if (inR(r)) return { k: 'plabel', ox: x - (r.x + r.w / 2), oy: y - (r.y + r.h / 2) }; }
+  if (ST.config.showHud !== false) { const r = hudRect(); if (inR(r)) return { k: 'hud', ox: x - r.x, oy: y - r.y }; }
+  if (ST.config.showInfo !== false) { const r = panelRect(); if (inR(r)) return { k: 'panel', ox: x - r.x, oy: y - r.y }; }
+  const A = ST.animations.area; if (Math.hypot(x - A.x * Wd, y - A.y * Hd) < 60) return { k: 'area', ox: x - A.x * Wd, oy: y - A.y * Hd };
+  return null;
+}
+function snapBox(where) { const [ew, eh] = boxExtent(), m = 60, Wd = ST.screen.width, Hd = ST.screen.height, b = ST.layout.box;
+  const X = { l: (m + ew / 2) / Wd, c: .5, r: (Wd - m - ew / 2) / Wd }, Y = { t: (m + eh / 2) / Hd, m: .5, b: (Hd - m - eh / 2) / Hd };
+  b.x = X[where[1]]; b.y = Y[where[0]]; changed(); }
+P.layout = m => {
+  m.append(h('h2', {}, 'Hitting box & layout'), h('p', { class: 'lead' }, 'Drag anything in the picture: hitting box, info box, player/hole tab, putting cross, putt read and the animations area. Use the cards below for exact spots and turning things.'));
+  const cv = h('canvas', { id: 'layoutCv', width: 760, height: 428 });
+  const toPx = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * ST.screen.width, (e.clientY - r.top) / r.height * ST.screen.height]; };
+  cv.onpointerdown = e => { const [x, y] = toPx(e); drag = layoutHit(x, y); cv.setPointerCapture(e.pointerId); };
+  cv.onpointermove = e => { if (!drag) return; const [x, y] = toPx(e), L = ST.layout;
+    if (drag.k === 'box') { L.box.x = clamp((x - drag.ox) / ST.screen.width, 0, 1); L.box.y = clamp((y - drag.oy) / ST.screen.height, 0, 1); }
+    if (drag.k === 'ball') { L.ball.x = x / ST.screen.width; L.ball.y = y / ST.screen.height; }
+    if (drag.k === 'panel') { ST.panel.corner = 'custom'; ST.panel.x = clamp((x - drag.ox) / ST.screen.width, 0, 1); ST.panel.y = clamp((y - drag.oy) / ST.screen.height, 0, 1); }
+    if (drag.k === 'hud') { ST.hud.corner = 'custom'; ST.hud.x = clamp((x - drag.ox) / ST.screen.width, 0, 1); ST.hud.y = clamp((y - drag.oy) / ST.screen.height, 0, 1); }
+    if (drag.k === 'putt') { L.putt.x = clamp(x / ST.screen.width, 0, 1); L.putt.y = clamp(y / ST.screen.height, 0, 1); }
+    if (drag.k === 'pchart') { const C = L.puttChart; C.corner = 'custom'; C.x = clamp((x - drag.ox) / ST.screen.width, 0, 1); C.y = clamp((y - drag.oy) / ST.screen.height, 0, 1); }
+    if (drag.k === 'plabel') { L.puttLabel.x = clamp((x - drag.ox) / ST.screen.width, 0, 1); L.puttLabel.y = clamp((y - drag.oy) / ST.screen.height, 0, 1); }
+    if (drag.k === 'area') { const A = ST.animations.area; A.x = clamp((x - drag.ox) / ST.screen.width, 0, 1); A.y = clamp((y - drag.oy) / ST.screen.height, 0, 1); }
+    drawLayout(); };
+  cv.onpointerup = () => { if (drag) { drag = null; changed(); } };
+  const face = (t, r) => h('button', { class: ST.layout.box.rot === r ? 'primary small' : 'small', onclick: () => { ST.layout.box.rot = r; changed(); render(); } }, t);
+  const nudge = (dx, dy) => () => { ST.layout.box.x += dx * ppfX() / 12 / ST.screen.width; ST.layout.box.y += dy * ppfY() / 12 / ST.screen.height; changed(); };
+  const snaps = [['tl', 'Top left'], ['tc', 'Top middle'], ['tr', 'Top right'], ['ml', 'Middle left'], ['mc', 'Center'], ['mr', 'Middle right'], ['bl', 'Bottom left'], ['bc', 'Bottom middle'], ['br', 'Bottom right']];
+  m.append(card(null, cv, h('div', { class: 'help', id: 'layoutInfo' }), row('Striped fairway floor', toggle('background.on', () => drawLayout()), 'More fairway settings: Fonts, colors & size → Floor background.')),
+    card('Which way is the target?', h('div', { class: 'help' }, 'The arrow on the hitting box points at the target. Shot tracers and putt lines go this way.'),
+      h('div', { class: 'row' }, face('⬅ Left', -90), face('➡ Right', 90), face('⬆ Up', 0), face('⬇ Down', 180)),
+      row('Fine angle', slider('layout.box.rot', -180, 180, 1, v => v + '°'), 'Only if your mat sits at an angle.')),
+    card('Hitting box size (real inches on the floor)', row('Width (side to side)', num('layout.boxIn.w', 4, 120, .5)), row('Depth (toward the target)', num('layout.boxIn.h', 4, 120, .5)),
+      h('div', { class: 'help' }, 'Measure the area on your mat where the launch monitor wants the ball.')),
+    card('Put the hitting box in a spot', h('div', { class: 'row' }, ...snaps.map(([k, t]) => h('button', { class: 'small', onclick: () => snapBox(k) }, t))),
+      h('div', { class: 'row' }, h('span', { class: 'l' }, 'Nudge 1 inch:'), h('button', { class: 'small', onclick: nudge(-1, 0) }, '◀'), h('button', { class: 'small', onclick: nudge(1, 0) }, '▶'),
+        h('button', { class: 'small', onclick: nudge(0, -1) }, '▲'), h('button', { class: 'small', onclick: nudge(0, 1) }, '▼'))),
+    card('Ball spot', row('Ball sits in the center of the box', toggle('layout.ballCenter', render), 'Turn off to drag the white cross to a different ball position.')),
+    card('Info box (yardages / putt read)', row('Show the info box', toggle('config.showInfo', render)), row('Where', select('panel.corner', [['top-left', 'Top left'], ['top-middle', 'Top middle'], ['top-right', 'Top right'], ['middle-left', 'Middle left'], ['middle-right', 'Middle right'], ['bottom-left', 'Bottom left'], ['bottom-middle', 'Bottom middle'], ['bottom-right', 'Bottom right'], ['custom', 'Where I dragged it']], render)),
+      row('Which way it faces', rotCtl('panel.rot'), 'Turn it so the text reads the right way from where you stand. The little arrow on the map points to the top of the text.'),
+      row('Size', slider('look.infoScale', .3, 2, .05, v => Math.round(v * 100) + '%'), 'Makes the whole box (text and all) bigger or smaller.'),
+      row('Outline around the box', toggle('panel.outline', render)),
+      ...(ST.panel.outline !== false ? [row('Outline thickness', slider('panel.outlineW', 1, 20, 1, v => v + ' px'))] : [])),
+    card('Player / hole tab', row('Show it', toggle('config.showHud', render)),
+      h('div', { class: 'row' }, ...[['name', 'Golfer name'], ['hole', 'Hole number'], ['par', 'Par'], ['yds', 'Hole length'], ['toPar', 'Score to par']].map(([k, t]) => h('label', { class: 'row', style: 'margin:0 14px 0 0' }, toggle('hud.show.' + k, () => { drawLayout(); }), ' ' + t))),
+      row('Words', h('span', { class: 'row', style: 'margin:0' }, 'Hole ', textIn('hud.labels.hole', 80), ' Par ', textIn('hud.labels.par', 80), ' Length ', textIn('hud.labels.yds', 60), ' Score ', textIn('hud.labels.toPar', 80)), 'Change the words, e.g. “H” instead of “Hole” or another language. Leave Score empty for just +2 / E.'),
+      row('Layout', select('hud.stacked', [['false', 'One line'], ['true', 'Stacked (one item per line)']], () => { ST.hud.stacked = ST.hud.stacked === true || ST.hud.stacked === 'true'; changed(); })),
+      row('Between items', select('hud.sep', [[' · ', ' · (dot)'], [' | ', ' | (bar)'], ['   ', '(spaces)'], [' - ', ' - (dash)'], [' / ', ' / (slash)']])),
+      row('Where', select('hud.corner', [['top-left', 'Top left'], ['top-middle', 'Top middle'], ['top-right', 'Top right'], ['middle-left', 'Middle left'], ['middle-right', 'Middle right'], ['bottom-left', 'Bottom left'], ['bottom-middle', 'Bottom middle'], ['bottom-right', 'Bottom right'], ['custom', 'Where I dragged it']], render)),
+      row('Which way it faces', rotCtl('hud.rot')),
+      row('Size', slider('look.hudScale', .5, 2.5, .05, v => Math.round(v * 100) + '%'))),
+    card('Putting cross & line position',
+      row('Place the putting cross on its own', toggle('layout.putt.free', () => { const L = ST.layout; if (L.putt.free) { L.putt.free = false; const P = puttSpotPx(); L.putt.free = true; L.putt.x = P.x / ST.screen.width; L.putt.y = P.y / ST.screen.height; } changed(); render(); }),
+        'Off = the cross follows the hitting box (move it back/sideways on the Putting page). On = drag the yellow cross anywhere on the map.'),
+      ...(ST.layout.putt.free ? [row('Putt line points', h('div', { class: 'row' }, ...[['Same as hitting box', null], ['⬅ Left', -90], ['➡ Right', 90], ['⬆ Up', 0], ['⬇ Down', 180]].map(([t, v]) =>
+          h('button', { class: ST.layout.putt.rot === v ? 'primary small' : 'small', onclick: () => { ST.layout.putt.rot = v; changed(); render(); } }, t)))),
+        row('Fine angle', slider('layout.putt.rot', -180, 180, 1, v => (v === '' || v == null) ? 'same as box' : v + '°')),
+        h('div', { class: 'row' }, h('button', { class: 'small', onclick: () => { Object.assign(ST.layout.putt, { free: false, rot: null }); changed(); render(); } }, 'Put it back on the hitting box'))] : [])),
+    card('Putt read (“11.0 ft · 4.2 mph”)',
+      row('Show it in its own spot', toggle('layout.puttLabel.free', render), 'Off = it sits next to the target mark on the putt line. On = drag the yellow “PUTT FT · MPH” box anywhere on the map.'),
+      ...(ST.layout.puttLabel.free ? [h('div', { class: 'row' }, ...[['Top middle', .5, .12], ['Top left', .18, .12], ['Top right', .82, .12], ['Center', .5, .5], ['Bottom left', .18, .88], ['Bottom right', .82, .88]].map(([t, x, y]) =>
+          h('button', { class: 'small', onclick: () => { Object.assign(ST.layout.puttLabel, { x, y }); changed(); } }, t))),
+        row('Which way it faces', rotCtl('layout.puttLabel.rot')), row('Size', slider('layout.puttLabel.size', .5, 2.5, .05, v => Math.round(v * 100) + '%'))] : [])),
+    card('Animations area (banners, gags, your own animations)',
+      h('div', { class: 'help' }, 'Move, turn and shrink where the funny stuff plays. The pink dashed frame on the map is the area; drag its middle dot. The tracer, putt line and hitting box don’t move.'),
+      h('div', { class: 'row' }, ...[['Whole picture', .5, .5, 1], ['Top half', .5, .27, .5], ['Bottom half', .5, .73, .5], ['Left half', .27, .5, .5], ['Right half', .73, .5, .5], ['Top left', .26, .26, .45], ['Top right', .74, .26, .45]].map(([t, x, y, sc]) =>
+        h('button', { class: 'small', onclick: () => { Object.assign(ST.animations.area, { x, y, scale: sc }); changed(); render(); } }, t))),
+      row('Which way they face', rotCtl('animations.area.rot')),
+      row('Size', slider('animations.area.scale', .25, 1.5, .05, v => Math.round(v * 100) + '%')),
+      h('div', { class: 'row' }, h('button', { class: 'small', onclick: () => pv({ type: 'ffx-react', key: 'birdie' }) }, '▶ Test: birdie'), h('button', { class: 'small', onclick: () => pv({ type: 'ffx-react', key: 'water' }) }, '▶ Test: water'),
+        h('button', { class: 'small', onclick: () => { ST.animations.area = { x: .5, y: .5, rot: 0, scale: 1 }; changed(); render(); } }, 'Reset'))),
+    card('Ball detected? (hitting box colors)',
+      h('div', { class: 'help' }, 'Like Pureplay’s red ball: the box FLASHES while there’s no ball, and goes SOLID once the ball is detected. The putting cross does the same.'),
+      row('No ball — flashing color', colorPick('config.boxNoBallColor', '#ff2a2a')),
+      row('Ball detected — solid color', colorPick('config.boxBallColor', '#3dff5a')),
+      row('Flash speed', slider('config.boxFlashMs', 150, 1000, 25, v => v < 260 ? 'fast' : v < 500 ? 'medium' : 'slow')),
+      row('Brightness between shots', slider('config.boxIdleBright', .2, 1, .05, v => Math.round(v * 100) + '%'), 'Between shots (nobody up yet) the box is steady in the info-box color.'),
+      row('What counts as “ball detected”', select('config.lockMode', [['auto', 'Automatic (recommended)'], ['ball', 'Only a real ball-detected signal from Pureplay'], ['game', 'Pureplay is ready for the shot']]),
+        'Automatic: as soon as Pureplay sends its launch-monitor ball status (the red / solid ball in Pureplay), the box copies it — red flashing with no ball, solid once the ball is detected. If your Pureplay version doesn’t send it, the box goes solid when Pureplay is ready for your shot. When Floor FX finds the ball data it says “Ball sensor data from Pureplay found ✔” at the bottom of the projection.'),
+      h('div', { class: 'row' }, h('button', { class: 'small', onclick: () => pv({ type: 'ffx-lock', state: 'waiting' }) }, '🔴 Test: no ball'),
+        h('button', { class: 'small', onclick: () => pv({ type: 'ffx-lock', state: 'locked' }) }, '🟢 Test: ball detected'),
+        h('button', { class: 'small', onclick: () => pv({ type: 'ffx-lock', state: 'idle' }) }, 'Between shots')),
+      h('div', { class: 'help' }, 'Tip: on green turf, pure red looks darker than other colors. A hot red-pink like #ff3d6e shows up brighter.')),
+    card('Keep the hitting area dark', row('No projector light inside the hitting box', toggle('config.maskBox'), 'Recommended — bright light on the ball can confuse some launch monitors.'),
+      row('Dark circle around the ball when putting (inches)', num('config.puttBallZoneIn', 0, 12, .5))));
+  setTimeout(drawLayout, 0);
+};
+
+/* putt chart (same as the overlay) */
+const PUTT_CHART = {
+  mph: [2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10, 10.5, 11, 11.5, 12, 12.5, 13, 13.5, 14, 14.5, 15, 15.5, 16, 16.5],
+  ft: {
+    8:  [2.7, 4.2, 5.7, 7.2, 9.0, 10.8, 12.9, 15.3, 17.4, 19.9, 22.2, 24.9, 27.6, 30.3, 33.0, 36.0, 38.7, 41.7, 45.0, 48.0, 51.3, 54.3, 57.6, 60.9, 64.2, 67.8, 71.1, 74.7, 78.0],
+    9:  [3.0, 4.5, 6.3, 8.1, 10.2, 12.3, 14.7, 17.1, 19.5, 22.2, 24.6, 27.6, 30.3, 33.3, 36.3, 39.6, 42.6, 45.9, 49.2, 52.5, 56.7, 59.1, 62.7, 66.3, 69.9, 73.2, 77.1, 80.7, 84.3],
+    10: [3.6, 5.1, 7.2, 9.0, 11.4, 13.8, 16.2, 18.6, 21.3, 24.3, 27.0, 30.0, 33.3, 36.3, 39.6, 42.9, 46.2, 49.5, 53.1, 56.4, 60.0, 63.6, 67.2, 71.1, 74.7, 78.6, 82.2, 86.1, 90.0],
+    11: [3.9, 5.7, 7.8, 9.9, 12.3, 15.0, 17.4, 20.4, 23.1, 26.1, 29.1, 32.4, 35.7, 39.0, 42.3, 45.6, 49.2, 52.8, 56.4, 60.0, 63.6, 67.5, 71.4, 75.0, 78.9, 82.8, 87.0, 90.9, 94.8],
+    12: [4.5, 6.3, 8.7, 11.1, 13.5, 16.2, 19.2, 22.2, 25.2, 28.5, 31.5, 35.1, 38.4, 42.0, 45.6, 49.2, 52.8, 56.4, 60.3, 64.2, 68.1, 72.0, 75.9, 79.8, 84.0, 87.9, 92.1, 96.3, 100.5],
+    13: [5.1, 7.2, 9.6, 12.0, 15.0, 17.7, 20.7, 24.0, 27.0, 30.3, 33.9, 37.5, 40.8, 44.7, 48.3, 51.9, 55.8, 59.7, 63.6, 67.5, 71.7, 75.6, 79.8, 84.0, 87.9, 92.7, 96.3, 100.5, 105.0]
+  }
+};
+function chartCol(stimp) { const sv = clamp(stimp, 8, 13), lo = Math.floor(sv), hi = Math.ceil(sv), f = sv - lo;
+  return PUTT_CHART.ft[lo].map((d, i) => d + (PUTT_CHART.ft[hi][i] - d) * f); }
+function ftForMph(mph, stimp = ST.putting.stimp || 11) { const D = chartCol(stimp), M = PUTT_CHART.mph; mph = Math.max(0, mph);
+  if (mph <= M[0]) return D[0] * (mph / M[0]) ** 2;
+  for (let i = 1; i < M.length; i++) if (mph <= M[i]) return D[i - 1] + (D[i] - D[i - 1]) * (mph - M[i - 1]) / (M[i] - M[i - 1]);
+  return D[D.length - 1] * (mph / M[M.length - 1]) ** 2; }
+let MKED = null;
+function mphEditor() {
+  const wrap = h('div', {}), draw = () => { wrap.innerHTML = ''; const list = [...new Set(ST.config.puttMphMarks.map(Number))].sort((a, b) => a - b), own = ST.config.puttMarkFt || (ST.config.puttMarkFt = {});
+    const stretch = +ST.config.puttMarkStretch || 1, shift = (+ST.config.puttMarkShiftIn || 0) / 12;
+    const tbl = h('table', { class: 'mk', style: 'border-collapse:collapse;margin:4px 0 8px' },
+      h('tr', {}, ...['Speed', 'Chart says', 'Put it at (ft)', 'Shows at', ''].map(t => h('th', { style: 'text-align:left;padding:3px 10px 3px 0;font-weight:600;opacity:.8' }, t))),
+      ...list.map(v => { const chart = ftForMph(v), inp = h('input', { type: 'number', min: .1, max: 120, step: .1, value: own[v] ?? '', placeholder: (chart * stretch).toFixed(1), style: 'width:80px' });
+        inp.onchange = () => { if (inp.value === '' || !(+inp.value > 0)) delete own[v]; else own[v] = +(+inp.value).toFixed(2); changed(); draw(); };
+        const at = (own[v] != null ? +own[v] : chart * stretch) + shift;
+        return h('tr', {}, h('td', { style: 'padding:3px 10px 3px 0' }, h('b', {}, v + ' mph')), h('td', { style: 'padding:3px 10px 3px 0', class: 'dim' }, chart.toFixed(1) + ' ft'),
+          h('td', { style: 'padding:3px 10px 3px 0' }, inp, own[v] != null ? h('button', { class: 'small', title: 'Back to the chart', onclick: () => { delete own[v]; changed(); draw(); } }, '↺') : null),
+          h('td', { style: 'padding:3px 10px 3px 0' }, Math.max(.1, at).toFixed(1) + ' ft'),
+          h('td', {}, h('button', { class: 'small', title: 'Remove this marker', onclick: () => { delete own[v]; set('config.puttMphMarks', list.filter(x => x !== v)); draw(); } }, '✕'))); }));
+    const inp = h('input', { type: 'number', min: .5, max: 20, step: .25, value: '', placeholder: 'e.g. 5', style: 'width:90px' });
+    const add = () => { const v = +inp.value; if (v >= .5 && v <= 20) { set('config.puttMphMarks', [...list, v]); draw(); } };
+    inp.onkeydown = e => { if (e.key === 'Enter') add(); };
+    const preset = (t, arr) => h('button', { class: 'small', onclick: () => { set('config.puttMphMarks', arr); draw(); } }, t);
+    wrap.append(tbl, h('div', { class: 'help' }, 'Leave “Put it at” empty to use your speed chart (at your stimp). Type feet to move that one marker. ↺ puts it back.'),
+      h('div', { class: 'row' }, inp, h('button', { class: 'small', onclick: add }, '+ Add speed'),
+        preset('2–4.5 by ½', [2, 2.5, 3, 3.5, 4, 4.5]), preset('2–6 by 1', [2, 3, 4, 5, 6]), preset('3–8 by 1', [3, 4, 5, 6, 7, 8]), preset('None', []))); };
+  draw(); wrap.redraw = draw; return wrap; }
+P.putting = m => {
+  m.append(h('h2', {}, 'Putting & calibration'), h('p', { class: 'lead' }, 'Make sure a foot on the floor is a real foot, then set your green speed.'));
+  m.append(card('Step 1 — check the floor size with a tape measure',
+    row('Show 1-foot grid on the projector', toggle('showGrid'), 'Turns on a grid of 1-foot squares on the real floor (saves automatically). Measure a few squares with a tape.'),
+    h('div', { class: 'help' }, 'Squares too small or too big? Measure the whole picture and fix it below, or use the helper.'),
+    row('Picture width (feet)', num('screen.floorW', 1, 40, .05)), row('Picture height (feet)', num('screen.floorH', 1, 30, .05)),
+    (() => { const n = h('input', { type: 'number', value: 5, min: 1, max: 40, step: 1 }), inch = h('input', { type: 'number', value: 60, min: 1, max: 600, step: .25 }), ax = h('select', {}, h('option', { value: 'w' }, 'across (left-right)'), h('option', { value: 'h' }, 'up-down'));
+      return h('div', { class: 'row' }, 'Helper: ', n, ' squares ', ax, ' measured ', inch, ' inches →', h('button', { class: 'small', onclick: () => { const real = +inch.value / 12 / +n.value; if (ax.value === 'w') ST.screen.floorW = +(ST.screen.floorW * real).toFixed(2); else ST.screen.floorH = +(ST.screen.floorH * real).toFixed(2); changed(); render(); } }, 'Fix it')); })(),
+    h('div', { class: 'help' }, 'Remember to turn the grid off when you’re done.')),
+    card('Putting spot (where the cross and the putt line start)',
+      h('div', { class: 'help' }, 'Move the putting cross behind the hitting box to get a longer putt line and see more MPH markers — great for short-throw projectors with a big picture. The yellow cross on the “Hitting box & layout” map shows it. To put the cross and putt line anywhere (not tied to the hitting box), and to move the “ft · mph” putt read, use “Hitting box & layout”.'),
+      row('Behind the box center (inches)', slider('config.puttSpotBackIn', -24, 120, 1, v => v + '"'), '0 = center of the hitting box. Bigger = farther back (away from the target).'),
+      row('Sideways (inches, + = golfer’s right)', slider('config.puttSpotSideIn', -48, 48, 1, v => v + '"')),
+      row('Faint guide line to the edge of the picture', toggle('config.puttLineToEdge'), 'So every MPH marker that fits on the floor sits on the line.'),
+      row('Keep the hitting box dark while putting', toggle('config.puttKeepBoxDark'), 'Turn on if your launch monitor gets confused by the putt line crossing the hitting box.')),
+    card('Step 2 — green speed', row('Stimp', slider('putting.stimp', 8, 13, .5, v => v.toFixed(1))), h('div', { class: 'help' }, 'Used for the MPH numbers and the rolling arrows (your putt speed chart at this stimp).'),
+      row('Follow the game’s stimp automatically', toggle('putting.useGameStimp'), 'On (recommended): when Pureplay tells Floor FX the course stimp (10, 12…), the chart for that stimp is used automatically, together with what Floor FX has learned about that stimp. Off: always the stimp above.')),
+    card('Which way did my putt start?',
+      row('Show the start line after each putt', toggle('config.puttDirLine'), 'After you putt, a line from the putting cross shows the direction the ball started, with the angle: “STRAIGHT”, “1.2° RIGHT”, “0.8° LEFT”. It stays until your next shot.'),
+      row('Make the angle easier to see', slider('config.puttDirExaggerate', 1, 8, .5, v => v === 1 ? 'true angle' : v + '× wider'), 'Putt angles are tiny (1° is about 2 inches over 10 ft), so the line is drawn wider. The number shown is always the real angle.'),
+      row('Counts as straight within', slider('config.puttDirStraightDeg', .1, 2, .1, v => '±' + v + '°'))),
+    card('Putt chart on the floor',
+      row('Show the putt chart while putting', toggle('layout.puttChart.on', render), 'Shows only the chart for the stimp being played (from the game when Pureplay sends it), with what Floor FX has learned already applied. The row closest to your putt speed is highlighted.'),
+      ...(ST.layout.puttChart.on ? [row('Where', select('layout.puttChart.corner', [['top-left', 'Top left'], ['top-middle', 'Top middle'], ['top-right', 'Top right'], ['middle-left', 'Middle left'], ['middle-right', 'Middle right'], ['bottom-left', 'Bottom left'], ['bottom-middle', 'Bottom middle'], ['bottom-right', 'Bottom right'], ['custom', 'Where I dragged it']], render), 'Or drag the purple “PUTT CHART” box on the Hitting box & layout map.'),
+        row('Which way it faces', rotCtl('layout.puttChart.rot')), row('Size', slider('layout.puttChart.size', .4, 2, .05, v => Math.round(v * 100) + '%')),
+        row('Show speeds up to', slider('layout.puttChart.maxMph', 4, 16, .5, v => v + ' mph'))] : [])),
+    card('Step 2b — learn Pureplay’s real green speed',
+      h('div', { class: 'help' }, 'Pureplay’s greens can roll farther (or shorter) than a real green at the same stimp. With this on, Floor FX watches your putts: it knows how hard you hit each one and how far it actually rolled, takes out the uphill/downhill part, and works out how much farther than your chart the ball goes. After a few putts it adjusts every speed, marker and arrow to match. It keeps learning, and it learns separately for each stimp. The putt panel shows what it has learned (“Greens roll 18% farther than the chart · 7 putts”).'),
+      row('Green speed correction', select('config.puttRollCal', [['auto', 'Learn it from my putts (recommended)'], ['off', 'Off — use my chart exactly'], ...[70, 80, 85, 90, 95, 105, 110, 115, 120, 125, 130, 140, 150].map(v => [String(v), `Set by hand: ball rolls ${v}% of the chart`])])),
+      row('Putts needed before it kicks in', slider('config.puttRollCalMin', 1, 10, 1, v => v + ' putts')),
+      h('div', { class: 'help' }, 'Best results: putts that stop short of or past the cup (holed putts don’t count, the cup stops the ball), ideally fairly flat.'),
+      h('div', { class: 'row' }, h('button', { class: 'small', onclick: () => { ST.config.puttRollCalReset = Date.now(); changed(); status('Green calibration will start over the next time Floor FX loads in OBS.', 'ok'); } }, '↺ Start learning over'))),
+    card('Uphill / downhill rule', row('Feet added per inch uphill (and removed per inch downhill)', num('config.puttFtPerInchRise', 0, 3, .1)), h('div', { class: 'help' }, 'Standard is 1: a 20 ft putt with 3 inches of drop plays 17 ft. The height comes from the game’s ball and cup positions.'),
+      row('Cup height correction', select('config.puttCupOffsetIn', [['auto', 'Automatic (learns from balls that stop next to the cup)'], ...[-3, -2, -1.5, -1, -.5, 0, .5, 1, 1.5, 2, 3, 4, 5].map(v => [String(v), (v > 0 ? '+' : '') + v + ' in'])])), h('div', { class: 'help' }, 'Leave on Automatic. Only change it if every putt reads a little too uphill or downhill.')),
+    card('What shows on the putt line', row('Rolling speed arrows', toggle('config.puttArrows')), row('MPH markers', toggle('config.puttMarkers')),
+      h('div', {}, h('div', { class: 'l', style: 'margin:6px 0' }, 'MPH markers — speeds and where each one sits on the line'), (MKED = mphEditor())),
+      row('Arrows stop on my markers', toggle('config.puttUseMarkers'), 'On (recommended): the speed comes from your putt chart; the rolling arrows and target bar stop where YOUR marker for that speed sits (a 3.5 mph putt stops on your 3.5 mph marker). Off: they stop at the plain chart distance.'),
+      row('Slide all markers along the line', slider('config.puttMarkShiftIn', -24, 24, .5, v => (v > 0 ? '+' : '') + v + ' in', () => MKED && MKED.redraw()), '+ = farther from the ball, − = closer. Moves every marker the same amount.'),
+      row('Stretch all markers', slider('config.puttMarkStretch', .5, 1.5, .01, v => Math.round(v * 100) + '%', () => MKED && MKED.redraw()), 'Below 100% pulls them closer to the ball, above pushes them out. Markers you placed by hand keep their feet.'),
+      row('Numbers distance from the line', slider('config.puttMarkGap', .3, 3, .05, v => Math.round(v * 100) + '%')),
+      h('div', { class: 'row' }, ...[6, 10, 15].map(ft => h('button', { class: 'small', onclick: () => pv({ type: 'ffx-putt', ft }) }, '▶ Show a ' + ft + ' ft putt')), h('button', { class: 'small', onclick: () => { Object.assign(ST.config, { puttMarkFt: {}, puttMarkShiftIn: 0, puttMarkStretch: 1, puttMarkGap: 1 }); changed(); render(); } }, 'Reset marker spots')),
+      row('Marker color', colorPick('config.puttMarkColor', '#00fff0')), row('Number size', slider('config.puttMarkSize', .5, 2.5, .05, v => Math.round(v * 100) + '%')),
+      row('Tick length', slider('config.puttMarkLen', .4, 2.5, .05, v => Math.round(v * 100) + '%')),
+      row('Numbers on which side of the line', select('config.puttMarkSide', [['right', 'Golfer’s right'], ['left', 'Golfer’s left'], ['both', 'Both sides']])),
+      row('Write “mph” after the number', toggle('config.puttMarkUnit')),
+      row('Cross instead of the box when putting', toggle('config.puttCross')), row('Hide the hitting box while putting', toggle('config.puttHideBox'), 'The putting cross still shows the ball spot and goes red / solid with the ball light.')),
+    card('Try it in the preview', h('div', { class: 'row' }, ...[3, 5, 8, 12, 20].map(ft => h('button', { class: 'small', onclick: () => pv({ type: 'ffx-putt', ft }) }, ft + ' ft flat')),
+      h('button', { class: 'small', onclick: () => pv({ type: 'ffx-putt', ft: 10, riseIn: -2 }) }, '10 ft, 2" downhill'), h('button', { class: 'small', onclick: () => pv({ type: 'ffx-putt', ft: 10, riseIn: 2 }) }, '10 ft, 2" uphill'))));
+};
+
+P.look = m => {
+  m.append(h('h2', {}, 'Fonts, colors & size'), h('p', { class: 'lead' }, 'Make the text easy to read on your floor.'));
+  const fontSel = path => { const opts = FONTS.slice(); const cur = get(path); if (cur && !opts.includes(cur)) opts.unshift(cur);
+    const s = select(path, opts.map(f => [f, f.startsWith('custom/') ? 'My font: ' + f.split('/').pop() : f])); s.style.fontFamily = cur; return s; };
+  const addFont = async path => { const f = await addFile('fonts', '.ttf,.otf,.woff,.woff2'); if (f) { set(path, f.path); render(); } };
+  m.append(card('Fonts', row('Adult profile font', h('span', { class: 'row', style: 'margin:0' }, fontSel('look.fontAdult'), h('button', { class: 'small', onclick: () => addFont('look.fontAdult') }, '+ Add my own font'))),
+      row('Kid profile font', h('span', { class: 'row', style: 'margin:0' }, fontSel('look.fontKid'), h('button', { class: 'small', onclick: () => addFont('look.fontKid') }, '+ Add my own font'))),
+      h('div', { class: 'help' }, 'Bangers and Fredoka download from the internet; if the sim PC is offline, Impact or Arial Black always work. You can add any .ttf/.otf font file.')),
+    card('Text size', row('Info box (yardages, putts)', slider('look.infoScale', .5, 1.8, .05, v => Math.round(v * 100) + '%')),
+      row('Big banners (BIRDIE!, SPLASH!)', slider('look.bannerScale', .5, 1.8, .05, v => Math.round(v * 100) + '%')),
+      row('Player/hole line', slider('look.hudScale', .5, 1.8, .05, v => Math.round(v * 100) + '%'))),
+    card('Colors', ...[['b', 'Titles & big numbers', '#fff200'], ['a', 'Accent / banner border', '#ffb000'], ['c', 'Info box border & labels', '#00fff0'], ['g', 'Club & “good” color', '#c6ff00']].map(([k, t, def]) => {
+      const i = h('input', { type: 'color', value: ST.look.colors[k] || def }); i.oninput = () => set('look.colors.' + k, i.value);
+      return row(t, h('span', { class: 'row', style: 'margin:0' }, i, h('button', { class: 'small', onclick: () => { delete ST.look.colors[k]; changed(); render(); } }, 'Default'))); }),
+      h('div', { class: 'help' }, 'On green turf, colors with lots of green in them show up best: yellow, white, cyan, lime, orange. Pure red, blue and purple look dark.')),
+    card('Floor background (striped fairway)',
+      row('Striped fairway', toggle('background.on', render), 'Off = black floor (nothing projected). In OBS Interact mode the F key also flips it until the next reload.'),
+      row('Pattern', select('background.style', [['stripes', 'Striped fairway'], ['checker', 'Checkerboard mowing']])),
+      row('Stripe width (feet)', slider('background.widthFt', .5, 6, .25, v => v + ' ft')),
+      row('Stripes run', select('background.dir', [['target', 'Toward the target (like a real fairway)'], ['custom', 'At my own angle']], render)),
+      ...(ST.background.dir === 'custom' ? [row('Angle', slider('background.angle', -180, 180, 1, v => v + '°'))] : []),
+      row('Light stripe color', colorPick('background.light', '#58c23c')), row('Dark stripe color', colorPick('background.dark', '#2f8a22')),
+      row('Strength', slider('background.strength', .05, 1, .05, v => Math.round(v * 100) + '%'), 'Lower = subtler. On green turf 30–50% looks natural and keeps the text easy to read.'),
+      row('Mown-grass texture', toggle('background.grain')), row('Show while putting', toggle('background.putting')),
+      h('div', { class: 'help' }, 'The hitting box always stays dark, so no light lands on the ball.')),
+    card('What are you projecting onto?',
+      h('div', { class: 'help' }, 'Pick your floor. The button also sets colors, text style, brightness, color strength and the fairway stripes to what works best on it; fine-tune with the sliders below.'),
+      h('div', { class: 'row' }, ...[['turf', '🟩 Green turf'], ['blackturf', '⬛ Black turf'], ['dark', '🖥 Dark mat / screen']].map(([v, t]) => h('button', { class: ST.config.surface === v ? 'primary' : '', onclick: () => {
+        const P = { turf: { c: { surface: 'turf', saturation: .9, contrast: 1.05, brightness: .92 }, bg: { light: '#58c23c', dark: '#2f8a22', strength: .45 }, ow: 7 },
+          blackturf: { c: { surface: 'blackturf', saturation: 1.25, contrast: 1.15, brightness: 1.1 }, bg: { light: '#45d23a', dark: '#1f7a1c', strength: .7 }, ow: 9 },
+          dark: { c: { surface: 'dark', saturation: 1, contrast: 1, brightness: 1 }, bg: { light: '#3fae2e', dark: '#256f1c', strength: .4 }, ow: 5 } }[v];
+        Object.assign(ST.config, P.c); Object.assign(ST.background, P.bg); ST.panel.outlineW = P.ow; changed(); render(); status('Set up for ' + t.replace(/^\S+ /, '') + '.', 'ok'); } }, t)))),
+    card('Projection tone', row('Surface', select('config.surface', [['turf', 'Green turf (bright, no dark boxes)'], ['blackturf', 'Black turf (vivid colors, glow text)'], ['dark', 'Dark mat or screen']])),
+      row('Color strength (saturation)', slider('config.saturation', .4, 1.6, .05, v => Math.round(v * 100) + '%')),
+      row('Contrast', slider('config.contrast', .6, 1.6, .05, v => Math.round(v * 100) + '%')),
+      row('Brightness', slider('config.brightness', .5, 1.3, .02, v => Math.round(v * 100) + '%'), 'Lower brightness and saturation make text crisper on turf.'),
+      row('Units', select('config.units', [['imperial', 'Yards & feet'], ['metric', 'Meters']]))));
+};
+
+P.anims = m => {
+  m.append(h('h2', {}, 'Animations'), h('p', { class: 'lead' }, 'Turn animations on or off, test them, and add your own pictures, GIFs or videos.'));
+  const off = ST.animations.disabled, grid = h('div', { class: 'grid' });
+  const evs = s => [...s].map(e => e === 'photobomb' ? 'random photobomb' : (EVENTS[e] || e)).join(', ');
+  Object.entries(GAGS).forEach(([id, name]) => { const u = USAGE[id] || { adult: new Set(), kid: new Set() };
+    const cb = h('input', { type: 'checkbox' }); cb.checked = !off.includes(id);
+    const tile = h('div', { class: 'tile' + (cb.checked ? '' : ' off') }, cb, h('div', { class: 'grow' }, h('div', { class: 'nm' }, name, u.kid.size ? null : h('span', { class: 'tag' }, 'adult')),
+      h('div', { class: 'ev' }, u.adult.size || u.kid.size ? 'Plays on: ' + evs(new Set([...u.adult, ...u.kid])) : 'Used inside other animations')),
+      h('button', { class: 'small', onclick: () => pv({ type: 'ffx-gag', id }) }, '▶'));
+    cb.onchange = () => { const i = off.indexOf(id); cb.checked ? i >= 0 && off.splice(i, 1) : i < 0 && off.push(id); tile.classList.toggle('off', !cb.checked); changed(); };
+    grid.append(tile); });
+  m.append(card('General', row('Banner time on screen (seconds)', slider('animations.bannerSeconds', 1.5, 8, .1, v => v.toFixed(1) + ' s')),
+      row('Random photobombs on ordinary shots', slider('animations.photobomb', 0, .6, .05, v => Math.round(v * 100) + '%'))),
+    card('Built-in animations', h('div', { class: 'row' }, h('button', { class: 'small', onclick: () => { off.length = 0; changed(); render(); } }, 'Turn all on'),
+      h('button', { class: 'small', onclick: () => { Object.keys(GAGS).forEach(id => { if (!USAGE[id] || !USAGE[id].kid.size) if (!off.includes(id)) off.push(id); }); changed(); render(); } }, 'Turn off adult-only ones')), grid));
+  // custom
+  const list = h('div');
+  const drawCustom = () => { list.innerHTML = ''; ST.animations.custom.forEach((c, i) => {
+    const bind = (k, el) => { el.onchange = el.oninput = () => { c[k] = el.type === 'checkbox' ? el.checked : (el.type === 'range' || el.type === 'number' ? +el.value : el.value); changed(); }; return el; };
+    const sel = (k, opts) => { const s = h('select', {}, ...opts.map(([v, t]) => { const o = h('option', { value: v }, t); if (c[k] === v) o.selected = true; return o; })); return bind(k, s); };
+    const rng = (k, mn, mx, st) => bind(k, h('input', { type: 'range', min: mn, max: mx, step: st, value: c[k] ?? (k === 'chance' ? 1 : (mn + mx) / 2) }));
+    list.append(h('div', { class: 'card', style: 'background:#161a20' },
+      h('div', { class: 'row' }, h('b', {}, '🖼 ' + c.name), h('span', { class: 'pill' }, c.file), h('span', { class: 'grow' }),
+        h('button', { class: 'small', onclick: () => pv({ type: 'ffx-custom', anim: c }) }, '▶ Test'),
+        h('button', { class: 'small danger', onclick: async () => { if (!confirm('Remove “' + c.name + '”?')) return; ST.animations.custom.splice(i, 1); await deleteFile(c.file); if (c.soundFile) await deleteFile(c.soundFile); changed(); drawCustom(); } }, '🗑 Remove')),
+      row('Plays on', chips(EVENTS, c.events, v => { c.events = v; changed(); })),
+      row('How', sel('mode', [['mix', 'Mixed in with the built-in animations (random)'], ['always', 'Always, on top of the built-in one'], ['replace', 'Instead of the built-in animations']])),
+      row('How often', rng('chance', .05, 1, .05)),
+      row('For', sel('profile', [['both', 'Adult and kid'], ['adult', 'Adult only'], ['kid', 'Kid only']])),
+      row('Where on the floor', sel('position', [['center', 'Center'], ['landing', 'Where the shot lands'], ['box', 'Above the hitting box'], ['top-left', 'Top left'], ['top-right', 'Top right'], ['top-middle', 'Top middle'], ['bottom-middle', 'Bottom middle'], ['bottom-left', 'Bottom left'], ['bottom-right', 'Bottom right'], ['cross', 'On the putting cross'], ['cup', 'At the cup (putts)'], ['random', 'Random spot']])),
+      row('Turn it', sel('rot', [['0', 'Normal'], ['90', '90° ↻'], ['180', 'Upside down'], ['-90', '90° ↺']])),
+      row('Movement', sel('motion', [['pop', 'Pop in'], ['slide-left', 'Slide in from right'], ['slide-right', 'Slide in from left'], ['drop', 'Drop from top'], ['float-up', 'Float up'], ['fly-across', 'Fly across'], ['spin', 'Spin in'], ['shake', 'Shake'], ['none', 'Just appear']])),
+      row('Size', rng('size', .05, 1, .01)), row('Seconds on screen', rng('duration', .5, 15, .5)),
+      /\.(mp4|webm|mov)$/i.test(c.file) ? row('Play the video’s own sound', bind('sound', Object.assign(h('input', { type: 'checkbox' }), { checked: c.sound !== false }))) : null,
+      row('Extra sound with it', h('span', { class: 'row', style: 'margin:0' }, h('span', { class: 'pill' }, c.soundFile ? c.soundFile.split('/').pop() : 'none'),
+        h('button', { class: 'small', onclick: async () => { const f = await addFile('sounds', 'audio/*'); if (f) { c.soundFile = f.path; changed(); drawCustom(); } } }, c.soundFile ? 'Change' : '+ Add sound'),
+        c.soundFile ? h('button', { class: 'small', onclick: () => { delete c.soundFile; changed(); drawCustom(); } }, 'No sound') : null)))); }); };
+  drawCustom();
+  const myCard = card('🎬 My own animations', h('div', { class: 'help' }, 'Add your own picture (PNG, JPG), animated GIF, or short video (MP4, WEBM) and pick the moments it plays on: birdie, water, lip-out, 3-putt, anything. Choose where it shows, how it moves, how big, how long, how often, and whether it plays mixed in with, on top of, or instead of the built-in animations. Add as many as you like; delete them any time.'),
+    h('button', { class: 'primary', onclick: async () => { const f = await addFile('animations', 'image/*,video/mp4,video/webm,.gif'); if (!f) return;
+      ST.animations.custom.push({ name: f.name.replace(/\.\w+$/, ''), file: f.path, events: ['birdie'], mode: 'mix', profile: 'both', position: 'center', motion: 'pop', size: .3, duration: 3, chance: 1, rot: '0', enabled: true }); changed(); drawCustom(); } }, '+ Add my own animation'), list);
+  m.insertBefore(myCard, m.children[2] || null);   // first thing on the page
+};
+
+P.sounds = m => {
+  m.append(h('h2', {}, 'Sounds'), h('p', { class: 'lead' }, 'Turn sounds on/off, test them, and add your own recordings (your voice, crowd noise, anything).'));
+  const sOff = ST.sound.disabled;
+  const sGrid = h('div', { class: 'grid' });
+  Object.entries(SOUNDS).forEach(([id, name]) => { const cb = h('input', { type: 'checkbox' }); cb.checked = !sOff.includes(id);
+    const t = h('div', { class: 'tile' + (cb.checked ? '' : ' off') }, cb, h('div', { class: 'grow nm' }, name), h('button', { class: 'small', onclick: () => pv({ type: 'ffx-sound', name: id }) }, '▶'));
+    cb.onchange = () => { const i = sOff.indexOf(id); cb.checked ? i >= 0 && sOff.splice(i, 1) : i < 0 && sOff.push(id); t.classList.toggle('off', !cb.checked); changed(); }; sGrid.append(t); });
+  const cList = h('div');
+  const drawC = () => { cList.innerHTML = ''; ST.sound.custom.forEach((c, i) => {
+    const sel = (k, opts) => { const s = h('select', {}, ...opts.map(([v, t]) => { const o = h('option', { value: v }, t); if (c[k] === v) o.selected = true; return o; })); s.onchange = () => { c[k] = s.value; changed(); }; return s; };
+    const vol = h('input', { type: 'range', min: 0, max: 1, step: .05, value: c.vol ?? 1 }); vol.oninput = () => { c.vol = +vol.value; changed(); };
+    const ch = h('input', { type: 'range', min: .05, max: 1, step: .05, value: c.chance ?? 1 }), chL = h('span', { class: 'dim' }, Math.round((c.chance ?? 1) * 100) + '%');
+    ch.oninput = () => { c.chance = +ch.value; chL.textContent = Math.round(c.chance * 100) + '%'; changed(); };
+    cList.append(h('div', { class: 'card', style: 'background:#161a20' }, h('div', { class: 'row' }, h('b', {}, '🔈 ' + c.name), h('span', { class: 'grow' }),
+      h('button', { class: 'small', onclick: () => pv({ type: 'ffx-file', file: c.file, vol: c.vol ?? 1 }) }, '▶ Play'),
+      h('button', { class: 'small danger', onclick: async () => { if (!confirm('Delete “' + c.name + '”?')) return; ST.sound.custom.splice(i, 1); await deleteFile(c.file); changed(); drawC(); } }, '🗑 Delete')),
+      row('Plays on', chips(EVENTS, c.events, v => { c.events = v; changed(); })),
+      row('How', sel('mode', [['add', 'Along with the built-in sound'], ['replace', 'Instead of the built-in sound']])),
+      row('For', sel('profile', [['both', 'Adult and kid'], ['adult', 'Adult only'], ['kid', 'Kid only']])), row('Volume', vol), row('How often it plays', h('div', { class: 'row' }, ch, chL)))); }); };
+  drawC();
+  m.append(card('Main controls', row('Sound effects', toggle('sound.effects')), row('Master volume', slider('sound.master', 0, 1.5, .05, v => Math.round(v * 100) + '%')),
+      row('My own sounds', toggle('sound.mine'))),
+    card('My own sounds', h('div', { class: 'help' }, 'Add MP3, WAV or OGG files (your own voice lines, crowd noises…) and pick the shots they play on. If you add several for the same shot, one is picked at random each time.'),
+      h('button', { class: 'primary', onclick: async () => { const f = await addFile('sounds', 'audio/*'); if (!f) return; ST.sound.custom.push({ name: f.name.replace(/\.\w+$/, ''), file: f.path, events: ['water'], mode: 'add', profile: 'both', vol: 1, enabled: true }); changed(); drawC(); } }, '+ Add my own sound'), cList),
+    card('Built-in sound effects', h('div', { class: 'help' }, 'Uncheck a sound to stop it from ever playing.'), sGrid));
+};
+
+P.lines = m => {
+  m.append(h('h2', {}, 'Phrases'), h('p', { class: 'lead' }, 'Add your own funny lines. One line per row. They get mixed in with the built-in ones.'));
+  let pr = P.lines.pr || 'adult';
+  const tabs = h('div', { class: 'row' }, ...['adult', 'kid'].map(p => h('button', { class: p === pr ? 'primary small' : 'small', onclick: () => { P.lines.pr = p; render(); } }, p === 'adult' ? 'Adult profile' : 'Kid profile')));
+  const keys = CATALOG[pr].lineKeys.filter(k => EVENTS[k]);
+  m.append(card(null, tabs, row('Use ONLY my phrases (hide built-in ones)', toggle('lines.onlyMine'), 'Applies to shots where you’ve written at least one line.'),
+    h('div', { class: 'help' }, 'Tip: {name} is the player, {hole}, {par} and {yds} are the hole, {dist} is the putt length, {speed} is ball speed.')));
+  keys.forEach(k => { ST.lines[pr] = ST.lines[pr] || {}; const ta = h('textarea', { placeholder: 'Type your lines here, one per row…' }); ta.value = (ST.lines[pr][k] || []).join('\n');
+    ta.onchange = () => { ST.lines[pr][k] = ta.value.split('\n').map(s => s.trim()).filter(Boolean); changed(); };
+    m.append(card(EVENTS[k], ta, h('div', { class: 'row' }, h('button', { class: 'small', onclick: () => pv({ type: 'ffx-react', key: k }) }, '▶ Test this event')))); });
+};
+
+P.shots = m => {
+  m.append(h('h2', {}, 'Shots, clubs & lies'), h('p', { class: 'lead' }, 'Shot tracer, club yardages for suggestions, and lie penalties.'));
+  const carryTbl = pr => { const base = CATALOG.common.carry[pr]; ST.carry[pr] = ST.carry[pr] || {};
+    return h('table', {}, h('tr', {}, h('th', {}, 'Club'), h('th', {}, 'Carry (yards)')), ...CLUBS.filter(c => base[c] != null).map(c => { const i = h('input', { type: 'number', min: 10, max: 400, value: ST.carry[pr][c] ?? base[c] });
+      i.onchange = () => { ST.carry[pr][c] = +i.value; changed(); }; return h('tr', {}, h('td', {}, clubName(c)), h('td', {}, i)); })); };
+  const lp = ST.config.liePenalty;
+  const lieTbl = h('table', {}, h('tr', {}, h('th', {}, 'Lie'), h('th', {}, 'Power lost %'), h('th', {}, 'Spin lost %')), ...Object.keys(lp).map(k => {
+    const a = h('input', { type: 'number', min: 0, max: 90, value: Math.round(lp[k][0] * 100) }), b = h('input', { type: 'number', min: 0, max: 100, value: Math.round(lp[k][1] * 100) });
+    a.onchange = () => { lp[k][0] = +a.value / 100; changed(); }; b.onchange = () => { lp[k][1] = +b.value / 100; changed(); };
+    return h('tr', {}, h('td', {}, k), h('td', {}, a), h('td', {}, b)); }));
+  m.append(card('Shot tracer', row('Show the shot tracer', toggle('config.tracer')), row('Hook/draw curve strength', slider('config.leftCurveScale', 0, 1.5, .05, v => Math.round(v * 100) + '%')),
+      row('Exaggerate start direction', slider('config.dirExaggerate', 1, 6, .5, v => v + '×'), 'Bigger = a small push/pull is easier to see.'),
+      row('Slices drawn as hooks? Flip it', (() => { const i = h('input', { type: 'checkbox' }); i.checked = !ST.config.sideSpinPositiveIsRight; i.onchange = () => set('config.sideSpinPositiveIsRight', !i.checked); return h('label', { class: 'switch' }, i, h('span')); })()),
+      row('Side spin for a slice/hook joke (rpm)', num('config.curveRpm', 300, 5000, 50))),
+    card('Club carry yardages (starting values)', h('div', { class: 'help' }, 'Used for club suggestions until a player has hit each club a few times; then their own carries are learned.'),
+      h('div', { class: 'row', style: 'align-items:flex-start;gap:30px' }, h('div', {}, h('b', {}, 'Adult'), carryTbl('adult')), h('div', {}, h('b', {}, 'Kid'), carryTbl('kid')))),
+    card('Lie penalties (plays-like yardage)', h('div', { class: 'help' }, 'Used only if Pureplay doesn’t send its own. Less power = shorter; less spin = a bit shorter in the air but more roll.'), lieTbl,
+      row('Yards added per yard uphill', num('config.elevYdPerYd', 0, 2, .1))),
+    card('Club auto-select', row('Ask Pureplay to pick the suggested club', toggle('config.autoClub'), 'Only works if you allow “aim and club” control for Floor FX in Pureplay.')));
+};
+
+P.connect = m => {
+  const base = location.href.replace(/[^/]*$/, '').split('?')[0], url = p => base + 'floorfx.html?profile=' + p;
+  const copy = t => h('button', { class: 'small', onclick: () => { navigator.clipboard.writeText(t); status('Copied!', 'ok'); } }, '📋 Copy');
+  m.append(h('h2', {}, 'OBS & Pureplay'), h('p', { class: 'lead' }, 'One-time setup so the overlay shows on the projector.'),
+    card('Addresses for OBS browser sources', row('Adult scene', h('span', { class: 'row', style: 'margin:0' }, h('code', {}, url('adult')), copy(url('adult')))),
+      row('Kid scene', h('span', { class: 'row', style: 'margin:0' }, h('code', {}, url('kid')), copy(url('kid'))))),
+    card('Set up OBS (once)', h('ol', { class: 'steps' },
+      h('li', {}, 'OBS → Settings → Video: set Base and Output resolution to ', h('b', {}, `${ST.screen.width}×${ST.screen.height}`), '.'),
+      h('li', {}, 'Make a scene called “Floor FX – Adult”. Add a ', h('b', {}, 'Browser'), ' source. ', h('b', {}, 'Uncheck “Local file”'), ', paste the Adult address, set Width ', ST.screen.width, ' and Height ', ST.screen.height, '.'),
+      h('li', {}, 'Check “Control audio via OBS”, “Shutdown source when not visible” and “Refresh browser when scene becomes active”.'),
+      h('li', {}, 'Repeat for “Floor FX – Kids” with the Kid address.'),
+      h('li', {}, 'Right-click the big preview picture → Fullscreen Projector (Preview) → pick the projector. (In Studio Mode use Fullscreen Projector (Program).)'))),
+    card('Pureplay', row('Pureplay computer', h('input', { type: 'text', value: ST.config.host, onchange: e => set('config.host', e.target.value.trim() || 'localhost') }), 'Leave “localhost” if Pureplay runs on this same PC.'),
+      row('Port', num('config.port', 1, 65535)), h('div', { class: 'help' }, 'The first time, Pureplay asks you to approve “Floor FX Overlay”. Click allow.')));
+};
+
+
+/* ============================================================
+   PROBLEM LOG — a hidden, silent copy of the overlay listens to Pureplay and writes
+   everything it sees (and what Floor FX worked out) to logs/ in the Floor FX folder.
+   ============================================================ */
+const RECORD = { on: false, frame: null, lines: [], file: null, part: 1, status: 'Not recording', written: 0, timer: null, startedAt: null };
+const stamp = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}_${String(d.getHours()).padStart(2, '0')}-${String(d.getMinutes()).padStart(2, '0')}`;
+function recHeader() {
+  return ['==== FLOOR FX PROBLEM LOG ====', 'Started: ' + new Date().toString(), 'Floor FX: ' + (document.title || 'Studio'), 'Browser: ' + navigator.userAgent.replace(/\s+/g, ' '),
+    `Settings: profile=${ST.profile || '?'} surface=${ST.config.surface} floor=${ST.screen.floorW}x${ST.screen.floorH}ft screen=${ST.screen.width}x${ST.screen.height} stimp=${ST.putting.stimp} followGameStimp=${ST.putting.useGameStimp !== false} greenLearn=${ST.config.puttRollCal} markers=${JSON.stringify(ST.config.puttMphMarks)} markerSpots=${JSON.stringify(ST.config.puttMarkFt || {})} lock=${ST.config.lockMode}`,
+    'Lines: GAME = message from Pureplay · FFX = what Floor FX worked out · fx = Floor FX notes · status = connection · ##### = problem marked by the player', ''].join('\n');
+}
+function recStart() {
+  if (RECORD.on) return;
+  RECORD.on = true; RECORD.startedAt = new Date(); RECORD.lines = [recHeader()]; RECORD.part = 1; RECORD.written = 0;
+  RECORD.file = `logs/floorfx-log_${stamp(RECORD.startedAt)}.txt`; RECORD.status = 'Starting…';
+  const f = document.createElement('iframe'); f.src = 'floorfx.html?record=1&volume=0'; f.title = 'Floor FX recorder';
+  Object.assign(f.style, { position: 'fixed', width: '320px', height: '180px', left: '-10000px', top: '0', border: '0' }); document.body.appendChild(f); RECORD.frame = f;
+  RECORD.timer = setInterval(recFlush, 5000); recUI();
+}
+async function recStop() {
+  if (!RECORD.on) return; RECORD.lines.push(new Date().toLocaleTimeString([], { hour12: false }) + ' ---- recording stopped ----');
+  await recFlush(); clearInterval(RECORD.timer); RECORD.frame && RECORD.frame.remove(); RECORD.frame = null; RECORD.on = false; RECORD.status = 'Not recording'; recUI();
+}
+async function recFlush() {
+  if (!DIR || !RECORD.file) return;
+  const text = RECORD.lines.join('\n') + '\n';
+  try {
+    await writeFile(RECORD.file, text); RECORD.written = text.length;
+    if (text.length > 4e6) { RECORD.part++; RECORD.file = RECORD.file.replace(/(_part\d+)?\.txt$/, `_part${RECORD.part}.txt`); RECORD.lines = [recHeader() + '(continued)']; }
+    await recCleanup();
+  } catch (e) { RECORD.status = 'Could not write the log: ' + e.message; }
+}
+async function recCleanup() {   // keep the newest 20 logs
+  if (!DIR || recCleanup.busy) return; recCleanup.busy = true;
+  try { const d = await dirFor('logs'), names = []; for await (const [n, hnd] of d.entries()) if (hnd.kind === 'file' && /^floorfx-log_.*\.txt$/.test(n)) names.push(n);
+    names.sort(); for (const n of names.slice(0, Math.max(0, names.length - 20))) await d.removeEntry(n); } catch (e) {}
+  recCleanup.busy = false;
+}
+function recMark(note) {
+  const t = new Date().toLocaleTimeString([], { hour12: false });
+  RECORD.lines.push('', `${t} ##### PROBLEM MARKED BY PLAYER: ${note || '(no note)'} #####`, '');
+  recFlush(); recUI(); status('Marked at ' + t + '. When you’re ready, click “✉ Email this log” below.', 'ok');
+}
+function recDownload() {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([RECORD.lines.join('\n') + '\n'], { type: 'text/plain' }));
+  a.download = (RECORD.file || 'logs/floorfx-log.txt').split('/').pop(); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+window.addEventListener('message', e => {
+  if (!RECORD.frame || e.source !== RECORD.frame.contentWindow || !e.data) return;
+  if (e.data.type === 'ffx-log' && Array.isArray(e.data.lines)) { RECORD.lines.push(...e.data.lines.map(String)); recUI(); }
+  if (e.data.type === 'ffx-recstatus') { RECORD.status = String(e.data.text).slice(0, 200); recUI(); }
+});
+function recUI() {
+  const st = $('recState'), tail = $('recTail'); if (!st) return;
+  st.textContent = RECORD.on ? `● Recording — ${RECORD.status}` : '○ Not recording'; st.style.color = RECORD.on ? '#ff5a5a' : '';
+  const fl = $('recFile'); if (fl) fl.textContent = RECORD.on ? (DIR ? `Saving to: your Floor FX folder → ${RECORD.file}` : 'Folder not connected: the log is kept here until you connect the folder or click “Download log”.') : '';
+  if (tail) tail.textContent = RECORD.lines.slice(-40).join('\n');
+  const b = $('recBtn'); if (b) { b.textContent = RECORD.on ? '■ Stop recording' : '● Start recording'; b.className = RECORD.on ? 'danger' : 'primary'; }
+}
+
+/* ---- "Email this log": downloads the log (easy to find in Downloads) and opens the person's own email app, pre-filled.
+   Email links can't attach files by themselves, so the person drags the downloaded file in and presses Send. ---- */
+function recMarks(lines) { return lines.filter(l => l.includes('##### PROBLEM MARKED')).map(l => l.replace(/#####/g, '').replace('PROBLEM MARKED BY PLAYER:', '—').trim()).slice(-5); }
+function emailLog(text, fileName) {
+  const to = (ST.log && ST.log.reportTo) || 'jgrund85@gmail.com';
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = fileName; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  const lines = text.split('\n'), marks = recMarks(lines), settings = (lines.find(l => l.startsWith('Settings:')) || '').slice(0, 400);
+  const body = ['Hi,', '', 'Here is my Floor FX problem log.', '', 'What went wrong (please describe): ', '',
+    marks.length ? 'Problems I marked:\n' + marks.map(m => '  • ' + m).join('\n') : 'No problem was marked — about when did it happen?', '',
+    `>>> PLEASE ATTACH THE FILE: ${fileName}`, '    It was just saved to your Downloads folder (also in your Floor FX folder → logs).', '    Drag it into this email, then press Send.', '', settings].join('\n');
+  const subject = `Floor FX problem log ${fileName.replace(/^floorfx-log_|\.txt$/g, '')}${marks.length ? ' — ' + marks[marks.length - 1].replace(/^\S+\s+—\s*/, '').slice(0, 60) : ''}`;
+  const url = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.slice(0, 1800))}`; window.__lastMailto = url;
+  location.href = url;
+  status('Your email app is opening. Attach ' + fileName + ' from your Downloads folder, then press Send.', 'ok');
+}
+async function listLogs() {
+  if (!DIR) return [];
+  try { const d = await dirFor('logs', false), out = []; for await (const [n, hnd] of d.entries()) if (hnd.kind === 'file' && /^floorfx-log_.*\.txt$/.test(n)) out.push([n, hnd]); return out.sort((a, b) => b[0].localeCompare(a[0])).slice(0, 10); } catch (e) { return []; }
+}
+P.log = m => {
+  m.append(h('h2', {}, 'Problem log'), h('p', { class: 'lead' }, 'Keep this running while you play. When something looks wrong, click “Something went wrong” (add a few words if you like). Then send the log file to Claude, or to whoever is helping you, and say when it happened. No code needed.'),
+    card('Recorder', h('div', { id: 'recState', style: 'font-weight:700;margin-bottom:6px' }), h('div', { id: 'recFile', class: 'help' }),
+      h('div', { class: 'row' }, h('button', { id: 'recBtn', onclick: () => RECORD.on ? recStop() : recStart() }), h('button', { class: 'small', onclick: recDownload }, '⬇ Download log')),
+      row('Start recording automatically when Studio opens', toggle('log.auto')),
+      row('Hide player names in the log', toggle('log.anonymize'), 'Names become Player 1, Player 2… Good when other people send you their logs.'),
+      h('div', { class: 'help' }, 'The first time, Pureplay asks you to approve “Floor FX Overlay (problem log)” (same as when you set up the overlay). The recorder is silent and doesn’t show anything, so OBS isn’t affected. Keep this Studio window open while you play (it can be minimized).')),
+    card('⚑ Something went wrong?', (() => { const note = h('input', { type: 'text', placeholder: 'e.g. 106 ft putt showed 76 ft', style: 'width:100%;max-width:520px' });
+      return h('div', {}, note, h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { class: 'primary', onclick: () => { if (!RECORD.on) { status('Start recording first — it only logs while it’s running.', 'warn'); return; } recMark(note.value.trim()); note.value = ''; } }, '⚑ Mark it in the log')),
+        h('div', { class: 'help' }, 'Click right after it happens. The log already has everything leading up to it.')); })()),
+    card('✉ Send a log', h('div', { class: 'help' }, 'Click the button: the log is saved to your Downloads folder and your email app opens with everything filled in. Drag the file into the email and press Send. Nothing is sent without you pressing Send.'),
+      h('div', { class: 'row' }, h('button', { class: 'primary', onclick: () => { if (RECORD.lines.length < 2) { status('Nothing recorded yet — start recording and play a few shots first.', 'warn'); return; } emailLog(RECORD.lines.join('\n') + '\n', (RECORD.file || 'logs/floorfx-log.txt').split('/').pop()); } }, '✉ Email this log')),
+      (() => { const box = h('div', {}); listLogs().then(list => { if (!list.length) return; box.append(h('div', { class: 'help', style: 'margin-top:8px' }, 'Or send an earlier log:'),
+        ...list.map(([n, hnd]) => h('div', { class: 'row' }, h('span', { class: 'pill' }, n), h('button', { class: 'small', onclick: async () => emailLog(await (await hnd.getFile()).text(), n) }, '✉ Email')))); }); return box; })(),
+      row('Send logs to', textIn('log.reportTo', 240), 'The email address that receives problem logs.'),
+      h('div', { class: 'help' }, 'Sending to Claude instead: attach the file in your chat and say when it happened, e.g. “check the log, hole 7 putt at 7:42”.')),
+    card('Live view (last 40 lines)', h('pre', { id: 'recTail', style: 'max-height:340px;overflow:auto;font-size:11px;white-space:pre-wrap;background:#0b0d10;padding:10px;border-radius:8px' })));
+  recUI();
+};
+P.save = m => {
+  m.append(h('h2', {}, 'Save, backup & reset'),
+    card('Save', h('div', { class: 'row' }, h('button', { class: 'primary', onclick: save, disabled: !DIR }, '💾 Save to Floor FX folder'),
+      h('button', { onclick: () => download('settings.js', settingsJS(settingsForOverlay())) }, '⬇ Download settings.js')),
+      h('div', { class: 'help' }, 'Can’t connect the folder? Download settings.js and put it in the Floor FX folder (next to floorfx.html), replacing the old one.')),
+    card('Backup', h('div', { class: 'row' }, h('button', { onclick: () => download('floorfx-backup.json', JSON.stringify(settingsForOverlay(), null, 1)) }, '⬇ Download a backup'),
+      h('button', { onclick: () => { const fp = $('filePick'); fp.accept = '.json,.js'; fp.value = ''; fp.onchange = async () => { const f = fp.files[0]; if (!f) return;
+        try { let t = (await f.text()).trim(); if (!t.startsWith('{')) t = t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1); ST = deepMerge(defaults(), JSON.parse(t)); changed(); render(); status('Backup loaded.', 'ok'); }
+        catch (e) { status('That file isn’t a Floor FX backup.', 'bad'); } }; fp.click(); } }, '⬆ Load a backup')),
+      h('div', { class: 'help' }, 'Share your setup with a friend: send them your backup file.')),
+    card('Reset', h('button', { class: 'danger', onclick: () => { if (!confirm('Reset ALL settings to the original defaults? (Your own sound and animation files stay in the custom folder.)')) return; ST = defaults(); changed(); render(); } }, '↺ Reset everything to defaults')));
+};
+
+/* ============================================================
+   PREVIEW BUTTONS + STARTUP
+   ============================================================ */
+const PVB = [['💧 Water', { type: 'ffx-react', key: 'water' }], ['🚫 OB', { type: 'ffx-react', key: 'ob' }], ['🏖 Bunker', { type: 'ffx-react', key: 'bunker' }],
+  ['🌿 Deep rough', { type: 'ffx-react', key: 'deepRough' }], ['🐦 Birdie', { type: 'ffx-react', key: 'birdie' }], ['🦅 Eagle', { type: 'ffx-react', key: 'eagle' }],
+  ['😬 Bogey', { type: 'ffx-react', key: 'bogey' }], ['🔥 Bomb', { type: 'ffx-key', key: '9' }], ['🍌 Slice', { type: 'ffx-gag', id: 'banana' }],
+  ['🟢 Putt 6 ft', { type: 'ffx-putt', ft: 6 }], ['🏌️ 150 yd from rough', { type: 'ffx-shot', yds: 150, surface: 'Rough' }], ['🎲 Random gag', { type: 'ffx-key', key: 'r' }]];
+PVB.forEach(([t, msg]) => $('pvBtns').append(h('button', { onclick: () => pv(msg) }, t)));
+$('pvProfile').onchange = loadPreview;
+$('btnFolder').onclick = connectFolder;
+$('btnSave').onclick = save;
+addEventListener('resize', () => { sizePreview(); });
+addEventListener('beforeunload', e => { if (dirty && !$('autosave').checked) { e.preventDefault(); e.returnValue = ''; } });
+if (window.FLOORFX_SETTINGS) status('Loaded your saved settings. Connect the folder to save changes.', '');
+(async () => { if (FS_OK) { const d = await idb('readonly', s => s.get('dir')).catch(() => null); if (d) { $('btnFolder').textContent = '📁 Reconnect folder'; status('Click “Reconnect folder” to keep saving to “' + d.name + '”.', 'warn'); } } })();
+render(); sizePreview(); loadPreview();
+</script>
+</body>
+</html>
