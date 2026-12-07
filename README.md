@@ -29,6 +29,17 @@ Floor FX projects onto the turf around your hitting mat:
 
 **Sound rules for your own clips:** only one plays at a time (a new one waits silently if a clip is still playing), and the same clip never plays twice in a row. If the only clip for a moment is the one that just played, you get silence.
 
+## v28: Left-handed golfers
+Pureplay reports each local golfer's handedness (RH / LH / Unknown). Studio → Hitting box & layout → **Left-handed golfers**:
+- **Off** (default), **Automatic** (switches whenever a lefty is up and back for righties), or **Always**.
+- Mirrors the layout across the target line: the info box, player tab, putt chart, putting spot and putt read, ball spot and animations area move to the other side. The target direction stays the same.
+- You can pick a fixed spot for lefties instead of the mirror image. Anything whose mirror image would land on the hitting box stays put.
+- Optional: turn the text 180°. "Preview: lefty up / righty up" buttons let you check it.
+
+## v27
+- **Hitting box when the ball is detected:** pick the lock color, and choose "Outline only" (default) or "Solid square" with a fill strength (Hitting box & layout → Ball detected?). A filled square shines light on the mat, so lower it if the launch monitor misses balls.
+- **My own animations can use built-in sounds** ("Built-in sound with it", e.g. splash + laugh), and a "max height" keeps tall videos clear of the hitting box.
+
 ## v26: Email a problem log
 Studio → Problem log → **✉ Email this log**: saves the log to Downloads and opens the person's own email app, addressed to jgrund85@gmail.com (changeable under "Send logs to"). The subject and body are filled in, including any problems they marked. They drag the file in and press Send. Earlier logs can be emailed from the same card. Nothing is sent without them pressing Send.
 

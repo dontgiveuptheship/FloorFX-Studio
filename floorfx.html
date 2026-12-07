@@ -211,7 +211,7 @@ const CONFIG = {
   tracer: true, showHud: true, showInfo: true, puttArrows: true, puttMarkers: true, puttCross: true,
   puttSpotBackIn: 0, puttSpotSideIn: 0, // putting spot: inches BEHIND the box center (away from target) and to the golfer's right
   puttLineToEdge: true, puttKeepBoxDark: false, boxIdleBright: 1,
-  boxNoBallColor: '#ff2a2a', boxBallColor: '#3dff5a', boxFlashMs: 350, lockMode: 'auto', // red flashing = no ball, solid = ball detected
+  boxNoBallColor: '#ff2a2a', boxBallColor: '#3dff5a', boxLockStyle: 'outline', boxLockFill: 0.6, boxFlashMs: 350, lockMode: 'auto', // red flashing = no ball, solid = ball detected
 };
 // Studio settings fill in CONFIG unless the same option is in the URL
 (() => { const URLK = { host: 'host', port: 'port', units: 'units', volume: 'volume', surface: 'surface', saturation: 'sat', contrast: 'contrast', brightness: 'bright',
@@ -571,8 +571,9 @@ const UISCALE = { info: H / 1080, hud: H / 1080 };
   if (CONFIG.showHud === false) $('hud').style.display = 'none';
 })();
 if (Q.get('ui')) { UISCALE.info = UISCALE.hud = +Q.get('ui') || 1; ['banner', 'board'].forEach(id => $(id).style.zoom = Q.get('ui')); } // text/panel size, e.g. ui=0.85
-(() => { const L = $('animLayer'); L.style.width = W + 'px'; L.style.height = H + 'px';
-  L.style.transform = `translate(${AREA.x * W}px,${AREA.y * H}px) rotate(${+AREA.rot || 0}deg) scale(${+AREA.scale || 1}) translate(${-W / 2}px,${-H / 2}px)`; })();
+function applyArea() { const L = $('animLayer'); L.style.width = W + 'px'; L.style.height = H + 'px';
+  L.style.transform = `translate(${AREA.x * W}px,${AREA.y * H}px) rotate(${+AREA.rot || 0}deg) scale(${+AREA.scale || 1}) translate(${-W / 2}px,${-H / 2}px)`; }
+applyArea();
 function areaXf() { g.translate(AREA.x * W, AREA.y * H); g.rotate((+AREA.rot || 0) * Math.PI / 180); g.scale(+AREA.scale || 1, +AREA.scale || 1); g.translate(-W / 2, -H / 2); }
 /* place a panel: corner preset or custom (x,y = top-left of its outline), any rotation, kept on screen */
 function placeEl(el, cfg, scale) {
@@ -1510,7 +1511,7 @@ function playCustomAnim(c) {
   const [x, y] = c.position === 'xy' ? [(c.x ?? .5) * W, (c.y ?? .5) * H] : (POS[c.position] || POS.center);
   const wrap = document.createElement('div');   // wrapper carries the spot + turn; the motion plays inside it
   Object.assign(wrap.style, { position: 'absolute', left: x + 'px', top: y + 'px', width: '0px', height: '0px', transform: `rotate(${+c.rot || 0}deg)`, pointerEvents: 'none', zIndex: 5 });
-  Object.assign(el.style, { position: 'absolute', left: '0px', top: '0px', width: wpx + 'px', transform: 'translate(-50%,-50%)', pointerEvents: 'none' });
+  Object.assign(el.style, { position: 'absolute', left: '0px', top: '0px', width: wpx + 'px', maxHeight: clamp(+(c.maxH || 1), .1, 1) * H + 'px', objectFit: 'contain', transform: 'translate(-50%,-50%)', pointerEvents: 'none' });
   wrap.appendChild(el);
   if (isVid) { el.muted = c.sound === false; el.playsInline = true; el.volume = clamp(SND.master ?? 1, 0, 1); el.play().catch(() => { el.muted = true; el.play().catch(() => {}); }); }
   $('animLayer').appendChild(wrap);
@@ -1531,15 +1532,16 @@ function playCustomAnim(c) {
   el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, delay: ms - 400, fill: 'forwards' });
   setTimeout(() => wrap.remove(), ms + 50);
   if (c.soundFile) playFile(c.soundFile, c.vol ?? 1);
+  else if (c.sfx) String(c.sfx).split('+').filter(Boolean).forEach((n, i) => setTimeout(() => playSound(n.trim()), i * 450));   // built-in sound effect(s), e.g. "splash+laugh"
 }
 const customFor = (key, mode) => (ANIM.custom || []).filter(c => c.enabled !== false && (c.events || []).includes(key) && (c.mode || 'mix') === mode && Math.random() <= (c.chance ?? 1) && (!c.profile || c.profile === 'both' || c.profile === PROFILE_KEY));
 const lastFx = {};
 function pickFx(key) {
   const rp = customFor(key, 'replace');   // "instead of the built-in animations"
-  if (rp.length) { const c = pick(rp), f = () => playCustomAnim(c); f.gids = ['custom']; f.quiet = !!c.soundFile; return f; }
+  if (rp.length) { const c = pick(rp), f = () => playCustomAnim(c); f.gids = ['custom']; f.quiet = !!(c.soundFile || c.sfx); return f; }
   customFor(key, 'always').forEach(c => setTimeout(() => playCustomAnim(c), 150));
   const P2 = FX_POOL[key];
-  const custom = customFor(key, 'mix').map(c => { const f = () => playCustomAnim(c); f.gids = ['custom']; f.quiet = !!c.soundFile; return f; });
+  const custom = customFor(key, 'mix').map(c => { const f = () => playCustomAnim(c); f.gids = ['custom']; f.quiet = !!(c.soundFile || c.sfx); return f; });
   const list = (P2 ? (ADULT ? P2.a : P2.k) : []).filter(allowed).concat(custom); if (!list.length) return null;
   let f, n = 0;
   do { f = pick(list); } while (list.length > 1 && f === lastFx[key] && ++n < 8);   // never the same gag twice in a row
@@ -1691,6 +1693,7 @@ function drawBox(t) {
   g.strokeStyle = col; g.fillStyle = col; g.lineWidth = width; g.lineCap = 'round'; g.lineJoin = 'round';
   g.shadowColor = col; g.shadowBlur = blur; g.globalAlpha = alpha;
   if (st === 'locked') {
+    if (CONFIG.boxLockStyle === 'solid') { g.save(); g.shadowBlur = 0; g.globalAlpha = clamp(+CONFIG.boxLockFill || .6, .1, 1); g.fillRect(x0, y0, x1 - x0, y1 - y0); g.restore(); }   // whole square filled
     g.strokeRect(x0, y0, x1 - x0, y1 - y0);                                        // full solid frame
   } else {
     [[x0, y0, 1, 1], [x1, y0, -1, 1], [x1, y1, -1, -1], [x0, y1, 1, -1]].forEach(([x, y, dx, dy]) => {
@@ -2000,6 +2003,61 @@ function renderPuttChart() {
     <table>${rows.map(m => `<tr class="${m === best ? 'hi' : ''}"><td>${m.toFixed(1)} mph</td><td>${ftForMph(m).toFixed(1)} ft</td></tr>`).join('')}</table>`;
   el.classList.add('show'); placeEl(el, PCH, (+PCH.size || .8) * (H / 1080));
 }
+
+/* ---- LEFT-HANDED GOLFERS ----
+   Pureplay tells us each local golfer's handedness ("RH" / "LH" / "Unknown"). With the option on, when a lefty is up
+   the floor layout is mirrored across the target line through the hitting box: the info box, player tab, putting spot,
+   putt read, putt chart and animations area move to the other side; the target direction stays the same.
+   Text keeps its direction (it's read from behind the golfer) unless "turn text 180°" is on. */
+const LEFTY = Object.assign({ mode: 'off', text180: false, box: true, panels: true, putt: true, anims: true }, SET.lefty || {});
+if (Q.get('lefty')) LEFTY.mode = Q.get('lefty');   // lefty=off|auto|always
+const HAND = { cur: 'RH', base: null };
+function handSnapshot() { return JSON.parse(JSON.stringify({ ball: LAYOUT.ball, putt: LAYOUT.putt, puttLabel: LAYOUT.puttLabel, panel: SET.panel || {}, hud: HUDC, pch: PCH, area: AREA, side: CONFIG.puttSpotSideIn || 0, ballCenter: LAYOUT.ballCenter })); }
+function reflectPx(x, y) {   // mirror a screen point across the target line through the box center
+  const b = LAYOUT.box, a = b.rot * Math.PI / 180, fx = Math.sin(a), fy = -Math.cos(a), cx = b.x * W, cy = b.y * H, dx = x - cx, dy = y - cy, al = dx * fx + dy * fy;
+  return [cx + 2 * al * fx - dx, cy + 2 * al * fy - dy];
+}
+const reflectFrac = (o, kx = 'x', ky = 'y') => { const [x, y] = reflectPx(o[kx] * W, o[ky] * H); o[kx] = clamp(x / W, 0, 1); o[ky] = clamp(y / H, 0, 1); };
+function mirrorCorner(cfg, el, scale, fixed) {   // corner preset or dragged spot → its mirror image
+  const rot = +cfg.rot || 0, a = rot * Math.PI / 180;
+  let bw = 0, bh = 0; if (el) { const w = el.offsetWidth * scale, h = el.offsetHeight * scale; bw = Math.abs(w * Math.cos(a)) + Math.abs(h * Math.sin(a)); bh = Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a)); }
+  const pos = cfg.corner || 'top-right', m = 30;
+  let x, y; if (pos === 'custom') { x = (cfg.x ?? .7) * W; y = (cfg.y ?? .03) * H; }
+  else { x = pos.includes('right') ? W - m - bw : pos.includes('left') ? m : (W - bw) / 2; y = pos.includes('top') ? m : pos.includes('bottom') ? H - m - bh : (H - bh) / 2; }
+  if (fixed && fixed !== 'mirror') { cfg.corner = fixed; if (LEFTY.text180) cfg.rot = rot + 180; return; }   // a spot picked for lefties in Studio
+  const [mx, my] = reflectPx(x + bw / 2, y + bh / 2), nx = clamp(mx - bw / 2, 0, Math.max(0, W - bw)), ny = clamp(my - bh / 2, 0, Math.max(0, H - bh));
+  const b = LAYOUT.box, r = Math.max(b.w, b.h) / 2 + 40, bx = b.x * W, by = b.y * H;   // never park a panel on top of the hitting box
+  if (nx < bx + r && nx + bw > bx - r && ny < by + r && ny + bh > by - r) { log('lefty: mirrored spot would cover the hitting box, keeping it where it is'); return; }
+  cfg.corner = 'custom'; cfg.x = nx / W; cfg.y = ny / H;
+  if (LEFTY.text180) cfg.rot = rot + 180;
+}
+function applyHand(hand) {
+  hand = hand === 'LH' ? 'LH' : 'RH'; if (hand === HAND.cur) return;
+  if (!HAND.base) HAND.base = handSnapshot();
+  const B = JSON.parse(JSON.stringify(HAND.base));
+  // start from the right-handed layout every time
+  Object.assign(LAYOUT.ball, B.ball); Object.assign(LAYOUT.putt, B.putt); Object.assign(LAYOUT.puttLabel, B.puttLabel);
+  if (SET.panel) { Object.keys(SET.panel).forEach(k => delete SET.panel[k]); Object.assign(SET.panel, B.panel); }
+  Object.keys(HUDC).forEach(k => delete HUDC[k]); Object.assign(HUDC, B.hud); Object.keys(PCH).forEach(k => delete PCH[k]); Object.assign(PCH, B.pch);
+  Object.assign(AREA, B.area); CONFIG.puttSpotSideIn = B.side;
+  if (hand === 'LH') {
+    if (LEFTY.box && !B.ballCenter && LAYOUT.ball) reflectFrac(LAYOUT.ball);
+    if (LEFTY.putt) { CONFIG.puttSpotSideIn = -B.side;
+      if (LAYOUT.putt && LAYOUT.putt.free) { reflectFrac(LAYOUT.putt); if (LAYOUT.putt.rot != null) LAYOUT.putt.rot = 2 * LAYOUT.box.rot - LAYOUT.putt.rot; }
+      if (LAYOUT.puttLabel && LAYOUT.puttLabel.free) { reflectFrac(LAYOUT.puttLabel); if (LEFTY.text180) LAYOUT.puttLabel.rot = (+LAYOUT.puttLabel.rot || 0) + 180; } }
+    if (LEFTY.panels) { if (!SET.panel) SET.panel = {}; mirrorCorner(SET.panel, $('info'), UISCALE.info, LEFTY.infoAt); mirrorCorner(HUDC, $('hud'), UISCALE.hud, LEFTY.hudAt); mirrorCorner(PCH, $('puttChart'), (+PCH.size || .8) * (H / 1080), LEFTY.chartAt); }
+    if (LEFTY.anims) { reflectFrac(AREA); if (LEFTY.text180) AREA.rot = (+AREA.rot || 0) + 180; }
+  }
+  HAND.cur = hand; applyArea(); hud(); try { if (puttRead && S.cur && !S.cur.hidden) { const l = S.lie[S.cur.playerId] || {}; showPuttRead(S.cur.distM, l.slopeLeftRightDeg || 0, l.slopeUpDownDeg || 0); } renderInfo(); } catch (e) {}
+  const pc = $('puttChart'); if (pc) pc.dataset.k = '';
+  log('handedness', hand); recLine('FFX', 'HANDEDNESS', { hand, mode: LEFTY.mode });
+}
+function updateHand() {
+  if (LEFTY.mode === 'off') return;
+  if (LEFTY.mode === 'always') return applyHand('LH');
+  const id = S.current ?? (S.cur && S.cur.playerId), p = S.players[id];
+  if (p && p.handedness) applyHand(p.handedness === 'LH' ? 'LH' : 'RH');   // "Unknown" counts as right-handed
+}
 setInterval(() => { try { renderPuttChart(); } catch (e) {} }, 400);
 let puttDir = null;
 function startPuttDir(d) {
@@ -2217,6 +2275,7 @@ function applySnapshot(s) {
   (s.players || []).forEach(p => { S.players[p.playerId] = p; if (p.bag) S.bag[p.playerId] = p.bag; if (p.club) S.club[p.playerId] = p.club; });
   if (s.hole) { S.hole = s.hole.number; S.par = s.hole.par; S.yds = s.hole.yards; S.pin = s.hole.pin || S.pin; }
   if (s.turn) S.current = s.turn.activeShooterId;
+  setTimeout(updateHand, 0);
   if (s.course) S.courseName = s.course.displayName;
   if (s.lie && S.current != null) S.lie[S.current] = s.lie;
   const cp = S.players[S.current];
@@ -2242,8 +2301,8 @@ function onEvent(name, d) {
       S.courseName = d.courseName || ''; S.putts = {}; (d.playerIds || []).forEach(id => S.players[id] = S.players[id] || { playerId: id, name: `Player ${id}` });
       react('matchStart', { course: S.courseName }, () => confetti(120)); break;
     case 'match.paused': react('pause'); break;
-    case 'player.joined': if (d.playerId != null) { S.players[d.playerId] = d; if (d.bag) S.bag[d.playerId] = d.bag; } break;
-    case 'player.changed': if (d.current) { S.players[d.playerId] = d.current;
+    case 'player.joined': if (d.playerId != null) { S.players[d.playerId] = d; if (d.bag) S.bag[d.playerId] = d.bag; if (d.playerId === S.current) setTimeout(updateHand, 0); } break;
+    case 'player.changed': if (d.current) { S.players[d.playerId] = d.current; if (d.reason === 'handedness_changed' || d.playerId === S.current) setTimeout(updateHand, 0);
         { const nd = d.current.distanceToHoleM; if (S.cur && !S.cur.hidden && S.cur.isPutt && S.cur.playerId === d.playerId && nd > 0 && Math.abs(nd - S.cur.distM) / nd > .05 && !(S.lastEndDist[d.playerId] > 0 && Math.abs(nd - S.lastEndDist[d.playerId]) / nd > .05)) {
           log('putt distance updated by Pureplay', (S.cur.distM * M2FT).toFixed(1), '→', (nd * M2FT).toFixed(1), 'ft'); S.cur.distM = nd; const l = S.lie[d.playerId] || {}; showPuttRead(nd, l.slopeLeftRightDeg || 0, l.slopeUpDownDeg || 0); renderInfo(); } }
         if (S.cur && !S.cur.hidden && S.cur.playerId === d.playerId && S.cur.isPutt && validPos(d.current.ball) && !S.cur.balls.includes(d.current.ball)) {
@@ -2260,12 +2319,12 @@ function onEvent(name, d) {
       S.hole = d.holeNumber; S.par = d.par; S.yds = d.yards; S.pin = d.pin || null; S.lastEnd = {}; S.lastEndDist = {}; puttDir = null; S.putts = {}; S.aceThisHole = {}; S.lie = {}; puttRead = null; hud();
       react('holeStart', { hole: d.holeNumber, par: d.par, yds: d.yards ? `${d.yards} yards` : 'whatever yards' }); break;
     case 'turn.changed':
-      S.current = d.currentPlayerId; hud();
+      S.current = d.currentPlayerId; updateHand(); hud();
       if (d.reason === 'next_player' || d.reason === 'new_hole') react('turn', { name: nameOf(d.currentPlayerId) }, () => sparkleAt(BX(), BY() - 300, 25));
       break;
     case 'shot.initialized': {
       const lie = S.lie[d.playerId];
-      d.startSurface = surfaceOf(lie); S.shot[d.shotId] = d; S.current = d.playerId; hud();
+      d.startSurface = surfaceOf(lie); S.shot[d.shotId] = d; S.current = d.playerId; updateHand(); hud();
       const _l = lie;
       puttDir = null; d._rawDist = d.distanceToHoleM; const dIn = puttDist(teeDist(d.distanceToHoleM, d.strokeNumber), d.playerId, d.club, surfaceOf(lie), d.strokeNumber); d.distanceToHoleM = dIn;
       recLine('FFX', 'SHOT START', { stroke: d.strokeNumber, club: d.club, game_dist_m: d._rawDist ?? null, used_dist_m: dIn, used_yd: +(dIn * M2YD).toFixed(1), hole_yd: S.yds, lie: surfaceOf(lie) });
@@ -2567,12 +2626,14 @@ addEventListener('message', e => { if (!PREVIEW || e.source !== window.parent) r
   else if (m.type === 'ffx-sound' && SFX[m.name]) SFX[m.name]();
   else if (m.type === 'ffx-file') playFile(m.file, m.vol ?? 1);
   else if (m.type === 'ffx-custom') playCustomAnim(m.anim);
+  else if (m.type === 'ffx-hand') { applyHand(m.hand); }
   else if (m.type === 'ffx-putt') { S.players[1] = S.players[1] || { playerId: 1, name: 'Player 1' }; S.cur = { playerId: 1, isPutt: true, distM: m.ft / M2FT, strokeNumber: 2 };
     showPuttRead(m.ft / M2FT, 0, 0, m.riseIn || 0); setLock('waiting'); renderInfo(); setTimeout(() => setLock('locked'), 1500); }
   else if (m.type === 'ffx-shot') { S.players[1] = S.players[1] || { playerId: 1, name: 'Player 1' }; puttRead = null;
     S.cur = { playerId: 1, distM: (m.yds || 150) / M2YD, surface: m.surface || 'Fairway', club: 'Iron7', strokeNumber: 2, isPutt: false }; S.lie[1] = { surface: m.surface || 'Fairway' };
     setLock('waiting'); renderInfo(); setTimeout(() => setLock('locked'), 1500); }
 });
+if (LEFTY.mode === 'always') setTimeout(() => applyHand('LH'), 300);
 if (PREVIEW && !S.hole) { S.hole = 4; S.par = 4; S.yds = 410; S.players[1] = S.players[1] || { playerId: 1, name: 'Player 1', toPar: 1 }; S.current = 1; hud(); }
 if (PREVIEW) parent.postMessage({ type: 'ffx-ready' }, '*');
 
