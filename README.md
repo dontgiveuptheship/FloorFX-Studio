@@ -10,6 +10,16 @@ Floor FX projects onto the turf around your hitting mat:
 - **Funny animations and sounds** (plus your own recordings) for every kind of shot, in an **adult** and a **kid** version.
 - **Floor FX Studio**: change everything with buttons and sliders, no code.
 
+
+## Pureplay Accessory API terms
+Floor FX uses the Pureplay Accessory API and follows the [Pureplay Accessory API Terms](https://github.com/PureplayGolf/Pureplay-Accessory/blob/main/TERMS.md):
+- It's a free app for players. Using it for a business (a commercial bay, bar or venue) needs written OK from Pureplay Golf (legal@pureplaygolf.com) as well as from me.
+- It only connects after you approve it in Pureplay's pairing prompt and only uses what the API offers. It never plays shots or changes launch data (the optional auto-club switch uses Pureplay's own club command, only when you turn it on).
+- What it does with your data: see `PRIVACY.md`.
+- At Pureplay's request, nothing in Floor FX learns from players' putts: green-speed learning and the automatic cup-height correction are switched off and can't be turned on (a hand-set green speed correction still works).
+- The game picture on the floor starts off until Pureplay confirms screen captures are fine.
+- Floor FX works with Pureplay but isn't made, approved or endorsed by Pureplay Golf.
+
 ## Get started
 1. Read **`SETUP-GUIDE.pdf`** (or `SETUP-GUIDE.html`). It walks through every step with pictures.
 2. Quick version: unzip to a permanent folder → open **`Floor FX Studio.html`** in Chrome or Edge → **Connect Floor FX folder** → add a Browser source in OBS with the address from Studio → **OBS & Pureplay** → send OBS to the projector → approve "Floor FX Overlay" in Pureplay.
@@ -28,6 +38,109 @@ Floor FX projects onto the turf around your hitting mat:
 | `LICENSE.md` | License and permissions |
 
 **Sound rules for your own clips:** only one plays at a time (a new one waits silently if a clip is still playing), and the same clip never plays twice in a row. If the only clip for a moment is the one that just played, you get silence.
+
+## v49: Putt learning switched off (Pureplay's request)
+- At Pureplay's request, green-speed learning and the automatic cup-height correction are switched off for everyone and can't be turned on. Anything older versions learned is deleted. You can still set a green speed correction by hand (Putting → Step 2b).
+
+## v48: Plays-like putting is back
+- Pureplay confirmed that `elevationToPinM` (the cup's height above the ball, in meters, positive = uphill) is open to every app. It's sent on `lie.changed` when each shot is set up and when the ball stops, and in the snapshot. Floor FX already reads it, so **uphill/downhill plays-like is On again** (turned back on once for everyone; turn it off in Studio → Putting → ⛰ Plays-like if you prefer).
+- Exact pin and ball positions stay restricted to apps Pureplay approves. Floor FX doesn't need them for plays-like.
+
+## v47: 💡 Room lights (Govee, WLED, Hue, Home Assistant, webhook)
+- Your light strips react to the game: pulse gold on a birdie, rainbow on an eagle or ace, blue waves for water, sand for bunkers, red flashes for OB and big numbers, green on a made putt, and (optional) red/green ball-ready lights.
+- New Studio page **💡 Lights**: connect, pick your light type (Govee has a "Find my Govee lights" button), set the resting color, and choose the effect, colors, times and length for each moment, with ▶ test buttons.
+- A small helper program does the talking to the lights: the **lights** folder → `floorfx-lights.py`. Run it on a Raspberry Pi (`bash install-on-raspberry-pi.sh` makes it start by itself) or on the sim PC ("Start Floor FX Lights.bat", needs Python 3). It stays on your home network and needs nothing else installed.
+
+## v46: Animations on top
+- New switch in Studio → Hitting box & layout: **Animations play over everything**. Confetti, fireworks, rain clouds, rings, Clean-style scenes and other floor effects draw on top of the info box, player tab, logo and score strip instead of underneath. The hitting box and the putting ball spot always stay dark. Off by default.
+
+## v45: Second-screen extras + plays-like off for now
+- **⛰ Plays-like is Off by default.** Pureplay's December 10 build stopped sending reliable cup height, so putts are now read at their real distance and the plays-like numbers are hidden. Turn it back on in Studio → Putting → ⛰ Plays-like once Pureplay restores the data.
+- **🗺 Putting map on the floor:** Studio → Putting → Game picture → "Use Pureplay's second-screen map". Capture the second screen in OBS (named "Pureplay Putting Map"). It shows under your putt line while you putt.
+- **📐 Line it up:** crop, turn and stretch that capture from Studio, live in OBS.
+- **🧾 Score strip by the ball** (Studio → Hitting box & layout): hole strokes, putts, round score to par and last shot for whoever is up. Works in Classic and Clean.
+- **🎛 Floor FX Remote** (floorfx-remote.html, Studio → 🎛 Remote): big touch buttons for Classic/Clean style, heckle clips, all sound, logo, score strip, game picture, walkout songs on demand, and putt-speed stats (how often you hit the called speed, made putts, firm/soft). Runs on Pureplay's second screen, any monitor, or as an OBS dock. It talks to Floor FX through OBS's WebSocket server.
+
+## v42: Cup height fix, part 2
+- **Fixed:** v41 ignored Pureplay's cup height whenever the "ball at rest" message arrived before the "shot finished" message, which made putts flat again. Now the height only counts as old once the ball is hit again.
+- Pureplay's value is the cup height minus the ball height (positive = uphill), so Floor FX uses it as sent. Studio can still flip it if needed.
+- The cup height is also picked up from any other game message that carries it.
+- The problem log now records the cup height Pureplay sends with every lie (as a `LIE` line).
+
+## v41: Cup height fix for Pureplay build 20261210
+- **Cause:** Pureplay's December 10 build (20261210-1108) stopped sending positions. Pin, ball location and shot start/end all come through empty, so Floor FX could no longer work out the cup height and every putt played flat.
+- **Fix:** Floor FX now uses the new `elevationToPinM` value Pureplay sends with each lie. Over the first few putts it checks which way that number points against the green's uphill/downhill slope, and flips it if needed. Studio → Putting → Uphill / downhill rule → **Cup height from the game** lets you force it (Automatic / As sent / Flipped).
+- Older Pureplay builds that still send positions keep working exactly as before.
+
+## v39: ✨ Clean style (a second look)
+- New Studio page: **✨ Clean style**. One switch changes the whole floor to a dark, simple look in one glowing color:
+  - faint topo lines
+  - a dashed aim line
+  - a glowing shot line with ball speed
+  - big carry/total numbers in the corner
+  - clean full-floor scenes for water, bunker, out of bounds, scores (birdie/eagle/bogey…), slice/hook, new hole and player turns
+  - a clean putt line with target ring and speed
+- Putting math, hitting box and ball lock, sounds, walkout songs, logo, game picture and the problem log all keep working the same.
+- Pick the glow color, turn each piece on or off, move and turn the corner numbers, and choose which scores get a scene.
+- Want both looks? Add `?style=clean` (or `?style=classic`) to an OBS browser source's path, and that source always uses that look.
+
+## v38: Walkout songs
+- New card: Studio → Sounds → **🎵 Walkout songs**. Add a player by their Pureplay name (capitals don't matter), pick their song, choose where in the song to start, how long to play, and words to show under their name.
+- Plays on the first time they're up this round, every hole when they step up on the tee, or every turn.
+- Fades out when they hit, or when the next player is up. Your other sound clips stay quiet while it plays. Players without a song hear nothing.
+- Also: the hidden problem-log recorder in Studio can no longer play sound clips on your computer.
+
+## v37: Putt line timing + cup height fix
+- New card: Studio → Putting → **Putt line and animations**:
+  - **Wait for animations to finish:** the putt line appears only once the animation is done (it draws itself out fresh). If an animation starts while the line is up, the line fades out. Pause after the animation is adjustable.
+  - **Clear the putt line after the putt:** keep it until the next shot (as before), or clear it 0, 1, 2 or 4 seconds after the ball stops.
+- **Fixed: putts playing the same as their distance (no uphill/downhill).** Two causes are now handled:
+  - Pureplay sending positions as {x, y, z} instead of [x, y, z].
+  - A pin height sitting well above or below the green surface. Floor FX now learns any steady offset from balls that stop near the cup, usually within the first couple of holes.
+- The info box and problem log say exactly why when the cup height can't be used.
+
+## v36: Your sim logo on the floor
+- New card: Studio → Hitting box & layout → **🏷 My sim logo**. Pick your logo picture, then drag it on the layout map or choose a corner. You can also turn it, resize it, and set its brightness.
+- It fades out while an animation plays (banners, scoreboards, video clips, your own animations) and while you're on the green. It comes back for every full swing.
+- If your logo has a black background, turn on **My logo has a black background** so the black disappears on the floor.
+
+## v35: Game picture only while putting
+- Floor FX now checks every 2 seconds that OBS is really showing or hiding the capture the way it should, and corrects it. A missed command, the Studio test, or a click on the eye icon can't leave it showing anymore.
+- The capture is found even inside an OBS group, and the name match ignores capitals and extra spaces.
+- The problem log records which OBS scene the capture was found in.
+
+## v34: Game picture fix
+- **Fixed: the game picture showed in Studio's Test but not during play.** OBS loads the overlay as a page where the browser's built-in password tool isn't available, so Floor FX couldn't log in to OBS. Floor FX now works out the OBS password itself.
+- Rotating the game picture: in OBS, right-click the capture → Transform → Rotate 90°, or Edit Transform… → Rotation for any angle.
+
+## v33: Game picture on the floor (putting)
+- New option in Studio → Putting → **🎥 Game picture on the floor**: puts Pureplay's own green picture on your floor while you putt.
+- Pureplay's API sends only numbers, not pictures. So the picture comes from an OBS Window/Game Capture of Pureplay placed **under** the Floor FX source. Floor FX switches it on and off through OBS's built-in WebSocket server (OBS 28+).
+- Choose when: while putting, whenever the ball is on the green, or all the time. While it shows, Floor FX's own ground and stripes step aside so the game shows through, and the ball spot stays black.
+- **Test** button in Studio shows it for 8 seconds so you can line it up.
+- Off by default. Nothing changes until you turn it on.
+
+## v32: Stability fix (stuck putting screen)
+- **One bad piece of game data can't freeze the floor anymore.** Each part of handling a game event now runs on its own. Before, one unexpected value could stop a shot from registering, and the floor stayed on the last putt.
+- **If drawing fails, the floor keeps running.** The error is written to the problem log instead.
+- **Connection watchdog.** If Pureplay sends nothing for 30 s, Floor FX asks it for the current state. After 90 s of silence it reconnects by itself (no re-pairing). A connection that went quiet used to freeze the floor until the OBS source was refreshed.
+- After a reconnect or a settings reload, putts use the same distance check as normal shots.
+- Any error is now written into the problem log as an `FFX ERROR` line, so a report shows exactly what broke.
+- No settings changed.
+
+## v31
+- **Divots built from photos** when ground photos are present (your own pictures, or a `ground/` folder with tee/fairway/…/waste.jpg). Otherwise the drawn divots are used. Tile size can now be set for any ground picture.
+
+## v30: Real-looking ground + divots
+- **Ground under the ball** (Fonts, colors & size): the floor shows the lie you're hitting from: tee box, fairway, fringe, rough, deep rough, sand, putting green or waste area. It changes with every shot and fades between them.
+  - The built-in textures are drawn at real size for your floor: mowing stripes, grass blades, raked sand, tee-box scars.
+  - You can swap any of them for your own photo (tile it by feet or stretch it).
+  - Settings: strength, follow the target direction, putting green while putting, and an optional "show inside the hitting box". It's off by default so the ball area stays dark.
+- **Divots:** iron, wedge and hybrid shots leave a divot where the ball was, and the turf flies forward. Bunker shots leave a sand splash. Size, flying turf, sand splash and "leave the turf until the hole is over" are all adjustable. Divots inside the hitting box disappear when the next ball is set up.
+- Preview buttons for every lie and divot type.
+
+## v29
+- **MPH marker numbers can be turned:** Putting → What shows on the putt line → "Which way the numbers face" (Normal, 90° either way, upside down, or any angle), so they read the right way from where you stand.
 
 ## v28: Left-handed golfers
 Pureplay reports each local golfer's handedness (RH / LH / Unknown). Studio → Hitting box & layout → **Left-handed golfers**:

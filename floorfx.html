@@ -37,8 +37,9 @@
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Bangers&family=Fredoka:wght@500;700&display=swap');
   html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden}
+  html.gvon,html.gvon body,html.gvon #stage{background:transparent}   /* game picture (OBS capture under this source) shows through */
   #stage{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;background:#000}
-  #fx{position:absolute;inset:0}
+  #fx{position:absolute;inset:0} #fxtop{position:absolute;inset:0;pointer-events:none}
   body{--font:'Bangers',Impact,'Arial Black',sans-serif}
   body.kid{--font:'Fredoka','Arial Rounded MT Bold','Trebuchet MS',sans-serif}
   #banner{position:absolute;left:0;right:880px;top:90px;text-align:center;font-family:var(--font);color:var(--w);
@@ -65,6 +66,18 @@
   #puttChart{position:absolute;opacity:0;transition:opacity .35s;font-family:var(--font);color:var(--w);font-size:30px;line-height:1.25;white-space:nowrap;pointer-events:none;padding:14px 22px}
   #puttChart.show{opacity:1}
   #puttChart table{border-collapse:collapse} #puttChart td{padding:0 14px 0 0;text-align:right} #puttChart .hi td{color:var(--b);font-size:1.15em} #puttChart .t{color:var(--c);font-size:.8em;letter-spacing:2px}
+  /* v39 CLEAN STYLE */
+  html.clean #info, html.clean #stats, html.clean #hud, html.clean #puttChart, html.clean #animLayer, html.clean #puttLabel { display:none !important }
+  html.clean:not(.cleanlogo) #logo { display:none !important }
+  #cleanInfo{position:absolute;left:0;top:0;display:none;white-space:nowrap;color:var(--cc,#c8f03c);text-align:right;font-family:var(--font);letter-spacing:.08em;line-height:1.05;opacity:0;transition:opacity .4s;text-shadow:0 0 18px var(--cc,#c8f03c)}
+  html.clean #cleanInfo{display:block} #cleanInfo.show{opacity:1}
+  #cleanInfo .cb{font-size:150px;font-weight:800} #cleanInfo .cb span{font-size:64px} #cleanInfo .ck{font-size:42px;font-weight:700;opacity:.9;margin:6px 0}
+  #scoreStrip{position:absolute;left:0;top:0;opacity:0;transition:opacity .4s;white-space:nowrap;pointer-events:none;font-family:var(--font);font-size:40px;color:var(--w);
+    background:rgba(0,0,0,.55);border:3px solid rgba(255,255,255,.25);border-radius:18px;padding:10px 26px;letter-spacing:.04em}
+  #scoreStrip.show{opacity:1} #scoreStrip b{color:var(--b)} #scoreStrip .nm{font-weight:800;margin-right:18px} #scoreStrip i{opacity:.45;margin:0 14px;font-style:normal}
+  html.clean #scoreStrip{background:transparent;border-color:var(--cc,#c8f03c);color:var(--cc,#c8f03c);text-shadow:0 0 14px var(--cc,#c8f03c)} html.clean #scoreStrip b{color:#fff}
+  #logo{position:absolute;left:0;top:0;opacity:0;transition:opacity .45s;pointer-events:none;max-width:none}
+  #logo.show{opacity:var(--logoA,1)} #logo.screen{mix-blend-mode:screen}
   #animLayer{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}
   #hud b{color:var(--b)}
   #board{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.6);opacity:0;transition:all .5s;
@@ -114,11 +127,15 @@
   <div id="info" class="panel"></div>
   <div id="stats" class="panel"></div>
   <div id="puttChart" class="panel"></div>
+  <img id="logo" alt="">
+  <div id="cleanInfo"></div>
+  <div id="scoreStrip"></div>
   <div id="animLayer">
   <div id="banner"><div class="t"></div><div class="s"></div></div>
   <div id="board"></div>
   <video id="clip" playsinline></video>
   </div>
+  <canvas id="fxtop" width="1920" height="1080"></canvas>
   <div id="flash"></div>
   <div id="status"></div>
   <div id="log"></div>
@@ -179,14 +196,20 @@ const CONFIG = {
   puttMarkFt: {},               // your own spot for a marker, e.g. { '3': 6.5 } = put the 3 mph marker at 6.5 ft
   puttMarkShiftIn: 0,           // slide every marker along the line (inches, + = farther)
   puttMarkStretch: 1,           // stretch/shrink all marker distances (1 = chart)
-  puttRollCal: 'auto',          // learn Pureplay's real green speed from your putts: 'auto' | 'off' | a % (e.g. 115 = rolls 15% farther than the chart)
+  puttRollCal: 'off',           // public: off by default until Pureplay confirms it's OK under their API terms (3.2/3.3). Learn Pureplay's real green speed from your putts: 'auto' | 'off' | a % (e.g. 115 = rolls 15% farther than the chart)
   puttRollCalMin: 3,            // putts needed before the learned value is used
   puttRollCalReset: 0,          // Studio's "start over" sets a new number here
   puttHideBox: true,
+  puttPlaysLike: 'on',          // v48: 'on' = adjust putts for the cup height (Pureplay's elevationToPinM, open to every app); 'off' = read putts flat
+  elevSign: 'auto',             // v41: 'auto' | 'normal' (positive = cup above ball) | 'flip'
+  puttWaitAnims: false,         // v37: hold the putt line back while an animation plays (and fade it out if one starts)
+  puttWaitDelay: .4,            // seconds of quiet after the animation before it appears
+  puttClearAfter: 'next',       // 'next' = stays until the next shot; or seconds after the putt stops ('0', '1', '2', '4')
   puttDirLine: true,            // after you putt: a line showing which way the ball started (left / straight / right)
   puttDirExaggerate: 4,         // putt start angles are tiny; the line is drawn this many times wider so you can see it (the number shown is the real angle)
   puttDirStraightDeg: 0.5,      // within this many degrees counts as "straight"
             // hide the hitting box while putting (the putting cross shows the ball spot + ball lock)
+  puttMarkRot: 0,               // turn the MPH marker numbers (degrees, + = clockwise) so they read from where you stand
   puttMarkGap: 1,               // how far the numbers sit from the line (1 = normal)
   puttUseMarkers: true,         // putt speeds come from YOUR markers (false = straight from the chart)
   puttArrowEvery: 0.45,         // seconds between arrows rolling down the putt line
@@ -205,18 +228,20 @@ const CONFIG = {
   spinExtraRoll: 0.06,          // extra roll (fraction of the shot) per 100% of spin lost
   puttFtPerInchRise: 1.0,       // putting: each inch uphill plays ~1 ft longer
   puttBreakFactor: 0.6,         // (unused since v10: putt line is straight)
-  puttCupOffsetIn: 'auto',      // putt height correction in inches ('auto' = learn it from balls that stop next to the cup)
+  puttCupOffsetIn: 0,           // putt height correction in inches (public build: set by hand only)
   puttUseSlope: false,          // fall back to the lie's slope when there are no heights (Pureplay's slopes are often stale)
   puttPastInches: 17,           // speed target ring past the cup (0 to hide)
   tracer: true, showHud: true, showInfo: true, puttArrows: true, puttMarkers: true, puttCross: true,
   puttSpotBackIn: 0, puttSpotSideIn: 0, // putting spot: inches BEHIND the box center (away from target) and to the golfer's right
   puttLineToEdge: true, puttKeepBoxDark: false, boxIdleBright: 1,
+  animsOnTop: false,            // v46: animations play over everything (info box, HUD, logo, score strip…); the hitting box stays dark
   boxNoBallColor: '#ff2a2a', boxBallColor: '#3dff5a', boxLockStyle: 'outline', boxLockFill: 0.6, boxFlashMs: 350, lockMode: 'auto', // red flashing = no ball, solid = ball detected
 };
 // Studio settings fill in CONFIG unless the same option is in the URL
 (() => { const URLK = { host: 'host', port: 'port', units: 'units', volume: 'volume', surface: 'surface', saturation: 'sat', contrast: 'contrast', brightness: 'bright',
     maskBox: 'mask', autoClub: 'autoclub', rotate: 'rotate', mirror: 'mirror', clipsEnabled: 'clips' };
   Object.entries(SET.config || {}).forEach(([k, v]) => { if (!(URLK[k] && Q.has(URLK[k])) && v !== undefined && v !== null) CONFIG[k] = v; });
+  if (!(SET.config && SET.config.playsLikeV >= 1)) CONFIG.puttPlaysLike = 'on';   // v48: Pureplay confirmed elevationToPinM; plays-like back on once (Studio can turn it off again)
   if (Q.has('cupIn')) CONFIG.puttCupOffsetIn = Q.get('cupIn');
   if (!Q.has('rotate') && SCR.rotate != null) CONFIG.rotate = +SCR.rotate;
   if (!Q.has('mirror') && SCR.mirror != null) CONFIG.mirror = !!SCR.mirror;
@@ -551,11 +576,12 @@ const clubLabel = t => !t ? '' : esc(({ Driver:'Driver', PitchingWedge:'PW', Gap
    4. DOM / helpers
    ===================================================================== */
 const $ = id => document.getElementById(id);
-const stage = $('stage'), cv = $('fx'), g = cv.getContext('2d');
+const stage = $('stage'), cv = $('fx'), gMain = cv.getContext('2d'), cvTop = $('fxtop'), gTop = cvTop.getContext('2d');
+let g = gMain;   // v46: drawing target; animations can be sent to the top canvas (over every panel)
 document.body.classList.add(PROFILE_KEY, CONFIG.surface);
 if (LOOK.colors) Object.entries(LOOK.colors).forEach(([k, v]) => { if (v) PAL[k] = v; });
 Object.entries(PAL).forEach(([k, v]) => typeof v === 'string' && document.body.style.setProperty('--' + k, v));
-stage.style.width = W + 'px'; stage.style.height = H + 'px'; cv.width = W; cv.height = H; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+stage.style.width = W + 'px'; stage.style.height = H + 'px'; cv.width = W; cv.height = H; cv.style.width = W + 'px'; cv.style.height = H + 'px'; cvTop.width = W; cvTop.height = H; cvTop.style.width = W + 'px'; cvTop.style.height = H + 'px';
 const UISCALE = { info: H / 1080, hud: H / 1080 };
 (() => { const PN = SET.panel || {};   // info box outline: on/off + thickness
   if (PN.outline === false) document.body.classList.add('noOutline');
@@ -576,6 +602,205 @@ function applyArea() { const L = $('animLayer'); L.style.width = W + 'px'; L.sty
 applyArea();
 function areaXf() { g.translate(AREA.x * W, AREA.y * H); g.rotate((+AREA.rot || 0) * Math.PI / 180); g.scale(+AREA.scale || 1, +AREA.scale || 1); g.translate(-W / 2, -H / 2); }
 /* place a panel: corner preset or custom (x,y = top-left of its outline), any rotation, kept on screen */
+/* ---- v36 SIM LOGO: your own logo on the floor, placed like the other panels.
+   Hides while an animation plays and while putting; comes back for every full swing. ---- */
+const LOGO = Object.assign({ on: false, image: '', corner: 'bottom-left', x: .03, y: .6, rot: 0, size: .28, opacity: 1, screen: false, hideAnims: true, hideGreen: true }, SET.logo || {});
+function animBusy() {
+  const L = $('animLayer'); if (!L) return false;
+  if ($('banner').classList.contains('show') || $('board').classList.contains('show')) return true;
+  const c = $('clip'); if (c && c.style.display && c.style.display !== 'none') return true;
+  for (const ch of L.children) if (!['banner', 'board', 'clip'].includes(ch.id)) return true;   // custom animations
+  return false;
+}
+function setupLogo() {
+  const el = $('logo'); if (!el || !LOGO.on || !LOGO.image) return;
+  el.classList.toggle('screen', !!LOGO.screen); el.style.setProperty('--logoA', Math.max(.05, Math.min(1, +LOGO.opacity || 1)));
+  el.onload = () => { el.style.height = Math.round((+LOGO.size || .3) * H) + 'px'; el.style.width = 'auto'; placeEl(el, LOGO, 1); el.dataset.ok = '1'; };
+  el.onerror = () => setStatus('Logo picture not found: ' + LOGO.image, true);
+  el.src = LOGO.image;
+  setInterval(() => { try {
+    const putting = !!(puttRead || (S.cur && S.cur.isPutt && !S.cur.hidden));
+    const show = el.dataset.ok === '1' && !LOGO.hidden && !(LOGO.hideAnims !== false && animBusy()) && !(LOGO.hideGreen !== false && putting);
+    el.classList.toggle('show', show);
+  } catch (e) {} }, 150);
+}
+/* =====================================================================
+   v39 CLEAN STYLE: a second look for the whole floor — dark, simple, one glowing color.
+   Turn it on in Studio → ✨ Clean style, or per OBS source with ?style=clean (?style=classic forces the old look).
+   Everything underneath stays the same: pairing, putting math, box/lock, sounds, walkout songs, logo, game picture.
+   ===================================================================== */
+const CLEAN = Object.assign({ on: false, color: '#c8f03c', bad: '#ff4d4d', contours: true, contourStrength: .5, aimLine: true, trace: true,
+  info: true, infoCorner: 'bottom-right', infoX: .7, infoY: .7, infoRot: 0, infoSize: 1, scenes: true, scores: 'all', sceneSecs: 4.5,
+  holeIntro: true, names: true, sounds: true, showBox: true, showLogo: false, putt: true }, SET.clean || {});
+if (Q.get('style') === 'clean') CLEAN.on = true; else if (Q.get('style') === 'classic') CLEAN.on = false;
+const CL = { scene: null, trace: null, result: null, contour: null, caustic: null, sand: null, ripple: [] };
+if (CLEAN.on) document.documentElement.classList.add('clean');
+const cRGB = (hex, a = 1) => { const h = String(hex || '#c8f03c').replace('#', ''), n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; };
+function cText(s, x, y, size, color, o = {}) {
+  g.save(); g.font = `${o.weight || 800} ${size}px ${FONT()}`; g.textAlign = o.align || 'center'; g.textBaseline = 'middle';
+  try { g.letterSpacing = (o.spacing ?? Math.round(size * .08)) + 'px'; } catch (e) {}
+  g.globalAlpha *= o.alpha ?? 1; g.shadowColor = color; g.shadowBlur = o.glow ?? size * .25; g.fillStyle = color; g.fillText(s, x, y);
+  g.shadowBlur = 0; g.globalAlpha *= .55; g.fillStyle = '#fff'; g.fillText(s, x, y); g.restore();
+}
+function cNoise(seed) {   // smooth 2-D noise from a few random waves (no libraries)
+  const r = (() => { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; })(), w = [];
+  for (let i = 0; i < 7; i++) w.push([r() * 6.28, (r() * 2 + .6) * (i + 1) * .7, r() * 6.28, (r() * 2 + .6) * (i + 1) * .7, 1 / (i + 1)]);
+  return (x, y) => w.reduce((s, [p1, f1, p2, f2, a]) => s + a * Math.sin(x * f1 + p1 + Math.sin(y * f2 * .7 + p2)) * Math.cos(y * f2 + p2), 0);
+}
+function cBuildContours() {   // topographic lines (built once)
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  const n = cNoise(7), cols = 120, rows = Math.round(cols * H / W), cw = W / cols, ch = H / rows, v = [];
+  for (let j = 0; j <= rows; j++) { v[j] = []; for (let i = 0; i <= cols; i++) v[j][i] = n(i / cols * 3, j / rows * 3 * H / W); }
+  x.strokeStyle = cRGB(CLEAN.color, 1); x.lineWidth = 2;
+  for (let lv = -1.6; lv <= 1.6; lv += .22) {
+    x.beginPath();
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+      const a = v[j][i], b = v[j][i + 1], cc = v[j + 1][i + 1], d = v[j + 1][i], pts = [];
+      const e = (p, q, x0, y0, x1, y1) => { if ((p < lv) !== (q < lv)) { const t = (lv - p) / (q - p); pts.push([(x0 + (x1 - x0) * t) * cw, (y0 + (y1 - y0) * t) * ch]); } };
+      e(a, b, i, j, i + 1, j); e(b, cc, i + 1, j, i + 1, j + 1); e(cc, d, i + 1, j + 1, i, j + 1); e(d, a, i, j + 1, i, j);
+      for (let k = 0; k + 1 < pts.length; k += 2) { x.moveTo(...pts[k]); x.lineTo(...pts[k + 1]); }
+    }
+    x.stroke();
+  }
+  return c;
+}
+function cBuildCaustic() {   // light web for the water scene (built once)
+  const w = 320, h = Math.round(320 * H / W), c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), im = x.createImageData(w, h);
+  const seeds = Array.from({ length: 70 }, () => [Math.random() * w, Math.random() * h]);
+  for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) { let d1 = 1e9, d2 = 1e9;
+    for (const [sx, sy] of seeds) { const d = (sx - i) ** 2 + (sy - y) ** 2; if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
+    const e = Math.max(0, 1 - (Math.sqrt(d2) - Math.sqrt(d1)) / 2.2), k = (y * w + i) * 4;
+    im.data[k] = 150; im.data[k + 1] = 220; im.data[k + 2] = 255; im.data[k + 3] = e * 200; }
+  x.putImageData(im, 0, 0); return c;
+}
+function cBuildSand() {
+  const c = document.createElement('canvas'); c.width = W / 2; c.height = H / 2; const x = c.getContext('2d');
+  x.fillStyle = 'rgb(196,170,96)'; x.fillRect(0, 0, c.width, c.height);
+  for (let i = 0; i < 26000; i++) { const v = Math.random(); x.fillStyle = v < .5 ? 'rgba(120,96,40,.35)' : 'rgba(255,240,190,.3)'; x.fillRect(Math.random() * c.width, Math.random() * c.height, 1.5, 1.5); }
+  return c;
+}
+const SCORE_SCENE = { holeInOne: ['HOLE IN ONE', 'ACE'], albatross: ['ALBATROSS', '−3'], eagle: ['EAGLE', '−2'], birdie: ['BIRDIE', '−1'], par: ['PAR', 'E'],
+  bogey: ['BOGEY', '+1'], double: ['DOUBLE BOGEY', '+2'], snowman: ['SNOWMAN', '8'], triplePlus: ['TRIPLE BOGEY', '+3'] };
+function cleanReact(key, vars = {}) {
+  const sc = CLEAN.scenes !== false, t = now(), S2 = (type, word, extra = {}) => { CL.scene = Object.assign({ type, word, born: t, life: (+CLEAN.sceneSecs || 4.5) * 1000 }, extra); };
+  if (sc) {
+    if (key === 'water') S2('water', 'WATER');
+    else if (key === 'bunker') S2('bunker', 'BUNKER');
+    else if (key === 'ob') S2('ob', 'OUT OF BOUNDS');
+    else if (key === 'lost') S2('ob', 'LOST BALL');
+    else if (key === 'unplayable') S2('ob', 'UNPLAYABLE');
+    else if (SCORE_SCENE[key]) { const good = ['holeInOne', 'albatross', 'eagle', 'birdie'].includes(key);
+      if (CLEAN.scores === 'all' || (CLEAN.scores === 'good' && good)) S2('score', SCORE_SCENE[key][0], { big: SCORE_SCENE[key][1], good, par: key === 'par' }); }
+    else if (key === 'slice' || key === 'hook') S2('curve', key === 'slice' ? 'SLICE' : 'HOOK', { dir: key === 'slice' ? 1 : -1, life: 3000 });
+    else if (key === 'worm') S2('word', 'WORM BURNER', { life: 2600 });
+    else if (key === 'bomb') S2('word', 'BOMB', { sub: vars.speed ? vars.speed + ' MPH' : '', life: 3000 });
+    else if (key === 'puttMade' || key === 'gimme') S2('score', key === 'gimme' ? 'GIMME' : 'IN THE CUP', { big: '', good: true, life: 2600 });
+    else if (key === 'lipOut') S2('word', 'LIP OUT', { life: 2600 });
+    else if (key === 'threePutt') S2('word', 'THREE PUTT', { life: 2600 });
+    else if (key === 'holeStart' && CLEAN.holeIntro !== false) S2('word', 'HOLE ' + (vars.hole ?? S.hole ?? ''), { sub: `PAR ${vars.par ?? S.par ?? ''}${S.yds ? ' · ' + S.yds + ' YDS' : ''}`, life: 3500 });
+    else if (key === 'turn' && CLEAN.names !== false && vars.name) S2('word', String(vars.name).toUpperCase(), { sub: 'IS UP', life: 2200, small: true });
+    else if (key === 'matchEnd') S2('word', 'ROUND COMPLETE', { life: 4000 });
+  }
+  if (CLEAN.sounds !== false) { try { if (!customSounds(key)) playSound(P.sounds[key]); } catch (e) {} }
+}
+function cleanName(name, sub) { CL.scene = { type: 'word', word: String(name).toUpperCase(), sub: sub || 'NOW ON THE TEE', born: now(), life: 4000, small: true }; }
+function cleanLaunch(d) { const l = lastHitLine; if (l && l.pts.length > 1) CL.trace = { pts: l.pts.slice(), born: now(), mph: (d.ballSpeedMs || 0) * 2.23694 }; CL.result = null; }
+function cleanCompleted(d) { if (d.isPutt) return; if (d.carryM != null || d.totalM != null) CL.result = { carry: d.carryM, total: d.totalM, born: now() }; }
+const cEase = k => 1 - Math.pow(1 - clamp(k, 0, 1), 3);
+function cleanFrame(t, dt) {
+  lines.length = parts.length = rings.length = blades.length = clouds.length = bolts.length = actors.length = 0; stakes = 0; keeper = null;   // classic effects don't pile up
+  const C = CLEAN.color, F = shotFrame();
+  if (!GV.showing && CLEAN.contours !== false) { if (!CL.contour) CL.contour = cBuildContours(); g.save(); g.globalAlpha = clamp(+CLEAN.contourStrength || .35, 0, 1) * .5; g.drawImage(CL.contour, 0, 0); g.restore(); }
+  // ---- full-floor scene (water / bunker / OB / score / curve / words)
+  const _g0 = g; if (CONFIG.animsOnTop) g = gTop;   // v46: scenes over everything
+  const s = CL.scene; let sk = 0;
+  if (s) { const age = t - s.born; if (age > s.life) CL.scene = null; else sk = Math.min(1, age / 350) * Math.min(1, (s.life - age) / 600); }
+  if (s && sk > 0) {
+    const age = (t - s.born) / 1000;
+    g.save(); g.globalAlpha = sk;
+    if (s.type === 'water') { if (!CL.caustic) CL.caustic = cBuildCaustic();
+      const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, 'rgba(20,110,150,.75)'); gr.addColorStop(1, 'rgba(10,60,110,.75)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+      g.globalAlpha = sk * .55; const o = Math.sin(age * .8) * 30; g.drawImage(CL.caustic, -40 + o, -30, W + 80, H + 60); g.globalAlpha = sk; }
+    if (s.type === 'bunker') { if (!CL.sand) CL.sand = cBuildSand(); g.globalAlpha = sk * .8; g.drawImage(CL.sand, 0, 0, W, H); g.globalAlpha = sk;
+      const [lx, ly] = landingPt(); const gr = g.createRadialGradient(lx, ly + 60, 10, lx, ly + 60, 330); gr.addColorStop(0, 'rgba(40,30,10,.75)'); gr.addColorStop(1, 'rgba(40,30,10,0)');
+      g.fillStyle = gr; g.beginPath(); g.ellipse(lx, ly + 60, 360, 220, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(lx, ly - 40, 16, 0, 7); g.fill(); }
+    if (s.type === 'ob') { for (let i = 0; i < 10; i++) { g.fillStyle = i % 2 ? 'rgba(70,140,50,.55)' : 'rgba(95,170,65,.55)'; g.fillRect(0, i * H / 10, W, H / 10 + 1); }
+      g.strokeStyle = CLEAN.bad; g.lineWidth = 10; g.setLineDash([40, 26]); g.beginPath(); g.moveTo(0, H * .18); g.lineTo(W, H * .18); g.stroke(); g.setLineDash([]);
+      for (let i = 0; i < 7; i++) { const x = 80 + i * (W - 160) / 6; g.fillStyle = '#fff'; g.fillRect(x - 9, H * .18 - 70, 18, 70); g.fillStyle = CLEAN.bad; g.fillRect(x - 9, H * .18 - 70, 18, 16); } }
+    g.save(); areaXf();
+    const cx = W / 2, cy = H * .55, wordY = H * .26;
+    if (s.type === 'water') for (let k = 0; k < 4; k++) { const r = ((age * 160 + k * 120) % 480); g.strokeStyle = cRGB('#bfefff', .8 * (1 - r / 480)); g.lineWidth = 6; g.beginPath(); g.ellipse(cx, cy, r, r * .62, 0, 0, 7); g.stroke(); }
+    if (s.type === 'score') { const n = s.par ? 1 : 3; for (let k = 0; k < n; k++) { const r = 140 + k * 150 + 30 * Math.sin(age * 2 + k), a = cEase(age * 1.6 - k * .25);
+        g.strokeStyle = cRGB(s.good ? C : (s.par ? C : CLEAN.bad), .85 * a); g.lineWidth = 7; g.beginPath(); g.ellipse(cx, cy, r * a, r * a * .72, 0, 0, 7); g.stroke(); }
+      if (s.big) cText(s.big, cx, cy, 230, s.good || s.par ? C : CLEAN.bad, { alpha: cEase(age * 2) }); }
+    if (s.type === 'curve') { const [bx, by] = [F.ox, F.oy], pts = []; for (let i = 0; i <= 40; i++) { const k = i / 40; pts.push(along(F, k * F.avail * .55, s.dir * (k * k) * F.avail * .9)); }
+      const n = Math.max(2, Math.floor(pts.length * cEase(age * 1.4))); g.restore(); g.save(); g.strokeStyle = C; g.lineWidth = 10; g.shadowColor = C; g.shadowBlur = 25; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(bx, by); for (let i = 1; i < n; i++) g.lineTo(...pts[i]); g.stroke(); g.fillStyle = C; g.beginPath(); g.arc(...pts[n - 1], 16, 0, 7); g.fill(); g.restore(); g.save(); areaXf(); }
+    const col = s.type === 'ob' ? CLEAN.bad : s.type === 'water' ? '#e6fbff' : s.type === 'bunker' ? '#fff6d8' : (s.type === 'score' && !s.good && !s.par) ? CLEAN.bad : C;
+    const size = s.small ? 120 : s.word.length > 10 ? 150 : 190, slide = (1 - cEase(age * 2.2)) * 40;
+    cText(s.word, cx, (s.type === 'word' ? H * .42 : wordY) + slide, size, col);
+    if (s.sub) cText(s.sub, cx, (s.type === 'word' ? H * .42 : wordY) + size * .85, Math.round(size * .42), col, { alpha: .9 });
+    g.restore(); g.restore();
+  }
+  g = _g0;
+  // ---- aim line + ball crosshair (full swings)
+  const putting = !!puttRead && CLEAN.putt !== false;
+  if (CLEAN.aimLine !== false && !putting && (!s || sk < .2)) {
+    g.save(); g.strokeStyle = cRGB(C, .75); g.lineWidth = 4; g.setLineDash([22, 18]); g.lineDashOffset = -t / 40;
+    const [ex, ey] = along(F, F.avail, 0); g.beginPath(); g.moveTo(F.ox, F.oy); g.lineTo(ex, ey); g.stroke(); g.setLineDash([]);
+    const [a1, b1] = along(F, 0, -60), [a2, b2] = along(F, 0, 60); g.beginPath(); g.moveTo(a1, b1); g.lineTo(a2, b2); g.stroke(); g.restore();
+  }
+  // ---- shot trace with ball speed
+  const tr = CL.trace;
+  if (tr && CLEAN.trace !== false) { const age = (t - tr.born) / 1000, life = 7;
+    if (age > life) CL.trace = null; else {
+      const a = Math.min(1, (life - age) / 1.2), n = Math.max(2, Math.floor(tr.pts.length * cEase(age / .7)));
+      g.save(); g.globalAlpha = a; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = C; g.shadowColor = C; g.shadowBlur = 30; g.lineWidth = 12;
+      g.beginPath(); g.moveTo(...tr.pts[0]); for (let i = 1; i < n; i++) g.lineTo(...tr.pts[i]); g.stroke();
+      g.shadowBlur = 0; g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 4; g.stroke();
+      const [hx, hy] = tr.pts[n - 1]; g.fillStyle = '#fff'; g.beginPath(); g.arc(hx, hy, 12, 0, 7); g.fill();
+      for (let k = 0; k < 2; k++) { const r = 40 + ((age * 120 + k * 60) % 120); g.strokeStyle = cRGB(C, .7 * (1 - (r - 40) / 120)); g.lineWidth = 5; g.beginPath(); g.ellipse(tr.pts[0][0], tr.pts[0][1], r, r * .6, 0, 0, 7); g.stroke(); }
+      if (tr.mph > 1) { const m = tr.pts[Math.floor(n * .55)] || tr.pts[0], [sx, sy] = [m[0] + F.rx * 120, m[1] + F.ry * 120];
+        g.translate(sx, sy); g.rotate(Math.atan2(F.fy, F.fx) + Math.PI / 2); cText(tr.mph.toFixed(1) + ' MPH', 0, 0, 56, C, { align: 'left' }); }
+      g.restore(); } }
+  // ---- putting: dashed line to where it should stop, ring with the speed
+  if (putting) { const r = puttRead, age = (t - r.born) / 1000, k = cEase(age / .6);
+    g.save(); g.strokeStyle = C; g.shadowColor = C; g.shadowBlur = 18; g.lineWidth = 6; g.setLineDash([26, 18]); g.lineDashOffset = -t / 30;
+    const ex = r.sx + (r.ex - r.sx) * k, ey = r.sy + (r.ey - r.sy) * k; g.beginPath(); g.moveTo(r.sx, r.sy); g.lineTo(ex, ey); g.stroke(); g.setLineDash([]);
+    g.lineWidth = 5; g.beginPath(); g.arc(r.ex, r.ey, 34, 0, 7); g.stroke(); g.beginPath(); g.moveTo(r.ex - 50, r.ey); g.lineTo(r.ex + 50, r.ey); g.stroke();
+    if (r.fits) { g.fillStyle = cRGB(C, .9); g.beginPath(); g.arc(r.hx, r.hy, 14, 0, 7); g.fill(); }
+    const rr = 120 + 8 * Math.sin(t / 400); g.lineWidth = 6; g.beginPath(); g.arc(r.sx, r.sy, rr, 0, 7); g.stroke();
+    g.translate(r.sx + r.rx * (rr + 40), r.sy + r.ry * (rr + 40)); g.rotate(Math.atan2(r.fy, r.fx) + Math.PI / 2);
+    cText(r.mph.toFixed(1) + ' MPH', 0, -10, 64, C, { align: 'left' });
+    cText(r.src === 'off' ? `${r.feet.toFixed(0)} FT` : `${r.feet.toFixed(0)} FT · PLAYS ${r.playFt.toFixed(0)}`, 0, 52, 34, C, { align: 'left', alpha: .85 });
+    g.restore(); }
+  cleanInfo();
+}
+function cleanInfo() {   // the corner readout: distance / club / lie / slope, then the shot result
+  const el = $('cleanInfo'); if (!el) return;
+  if (CLEAN.info === false) { el.style.display = 'none'; return; } el.style.display = '';
+  let html = '', key = '';
+  const res = CL.result && now() - CL.result.born < 9000 ? CL.result : null, c = S.cur, nm = v => (typeof v === 'string' ? v : v && (v.name || v.type || v.id) || '').replace(/([a-z])([A-Z0-9])/g, '$1 $2').toUpperCase();
+  if (res) { key = 'r' + res.born; html = `<div class="ck">${res.carry != null ? 'CARRY ' + ydNum(res.carry) : ''}</div><div class="cb">${ydNum(res.total ?? res.carry)}<span> ${IMP ? 'YDS' : 'M'}</span></div><div class="ck">TOTAL</div>`; }
+  else if (c && !c.hidden && c.distM > 0) {
+    const l = S.lie[c.playerId] || {}, lr = +l.slopeLeftRightDeg || 0, ud = +l.slopeUpDownDeg || 0;
+    const big = c.isPutt ? `${(c.distM * M2FT).toFixed(0)}<span> FT</span>` : `${ydNum(c.distM)}<span> ${IMP ? 'YDS' : 'M'}</span>`;
+    key = [c.distM, c.club, c.surface, lr, ud].join('|');
+    html = `<div class="ck">${nameOf(c.playerId).toUpperCase()}</div><div class="cb">${big}</div><div class="ck">${nm(c.club)}${c.surface ? ' · ' + String(c.surface).toUpperCase() : ''}</div>` +
+      (Math.abs(lr) + Math.abs(ud) > .05 ? `<div class="ck">${lr < 0 ? '◄' : '►'} ${Math.abs(lr).toFixed(1)}° &nbsp; ${ud < 0 ? '▼' : '▲'} ${Math.abs(ud).toFixed(1)}°</div>` : '');
+  }
+  if (el.dataset.k === key) return; el.dataset.k = key; el.innerHTML = html; el.classList.toggle('show', !!html);
+  placeEl(el, { corner: CLEAN.infoCorner, x: CLEAN.infoX, y: CLEAN.infoY, rot: CLEAN.infoRot }, +CLEAN.infoSize || 1);
+}
+function cleanMaskAndBox(t) {
+  if (CONFIG.maskBox && !CONFIG.calibrate) {
+    if (puttRead && Q.get('puttMask') !== 'box') { const [px, py] = puttSpot(), rr = CONFIG.puttBallZoneIn / 12 * ppf(); g.save(); g.beginPath(); g.arc(px, py, rr, 0, 7); g.clip(); maskFill(); g.restore(); }
+    else { g.save(); boxPath(); g.clip(); maskFill(); g.restore(); }
+  }
+  if (!CONFIG.calibrate && CLEAN.showBox !== false) drawBox(t);
+  if (CONFIG.calibrate) drawCalibration(t);
+}
+
 function placeEl(el, cfg, scale) {
   cfg = cfg || {}; const rot = +cfg.rot || 0, a = rot * Math.PI / 180, s = scale || 1, m = 30;
   Object.assign(el.style, { left: '0px', top: '0px', right: 'auto', bottom: 'auto', zoom: '' });
@@ -764,7 +989,7 @@ function playSound(name) {
   try { SFX[name] && SFX[name](); } catch (e) { log('sfx err', e.message); }
 }
 const localPath = p => typeof p === 'string' && !/^[a-z]+:|^\/|\\|\.\./i.test(p);   // no web addresses, no leaving the folder
-function playFile(path, vol = 1) { if (!localPath(path)) return null; const a = new Audio(path); a.volume = clamp(vol * (SND.master ?? 1), 0, 1); a.play().catch(e => log('audio', e.message)); return a; }
+function playFile(path, vol = 1) { if (!localPath(path) || REC) return null; /* v38: the hidden problem-log recorder stays silent */ const a = new Audio(path); a.volume = clamp(vol * (SND.master ?? 1), 0, 1); a.play().catch(e => log('audio', e.message)); return a; }
 /* custom sounds from Studio: { file, events:[...], mode:'add'|'replace', vol } — returns true if one REPLACED the built-in sound */
 const MINE = { recent: [], cur: null, until: 0 };
 function customSounds(key) {   // your own sounds. Rules: ONE at a time, and never the same clip twice in a row (silence instead)
@@ -779,6 +1004,43 @@ function customSounds(key) {   // your own sounds. Rules: ONE at a time, and nev
   MINE.cur = playFile(c.file, c.vol ?? 1); MINE.until = now() + 600;   // short guard while the file starts
   if (MINE.cur) MINE.cur.onerror = () => { MINE.cur = null; MINE.until = 0; };
   return c.mode === 'replace';
+}
+
+/* ---- v38 WALKOUT SONGS: each player's own song when they step up ----
+   when: 'first' = first time they're up this round, 'hole' = first time they're up on each hole (the tee), 'turn' = every turn */
+const WALK = Object.assign({ on: false, when: 'hole', seconds: 15, volume: .8, fadeOnShot: true, showName: true, players: [] }, SET.walkout || {});
+WALK.cur = null; WALK.pid = null; WALK.timer = 0; WALK.fadeT = 0; WALK.lastAt = {};
+const walkNorm = v => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+const walkPlayed = (() => { try { return JSON.parse(sessionStorage.getItem('ffx.walkPlayed') || '{}'); } catch (e) { return {}; } })();
+function walkSave() { try { sessionStorage.setItem('ffx.walkPlayed', JSON.stringify(walkPlayed)); } catch (e) {} }
+function walkEntry(pid) {
+  const p = S.players[pid] || {}, names = [p.name, p.displayName, p.username].filter(Boolean).map(walkNorm);
+  return (WALK.players || []).find(e => e && e.file && e.enabled !== false && names.includes(walkNorm(e.name)));
+}
+function walkStop(fadeMs = 900) {
+  const a = WALK.cur; if (!a) return; WALK.cur = null; WALK.pid = null; clearTimeout(WALK.timer); clearInterval(WALK.fadeT);
+  const v0 = a.volume, t0 = now();
+  WALK.fadeT = setInterval(() => { const k = 1 - (now() - t0) / fadeMs; if (k <= 0) { clearInterval(WALK.fadeT); try { a.pause(); } catch (e) {} if (MINE.cur === a) MINE.cur = null; } else a.volume = clamp(v0 * k, 0, 1); }, 50);
+}
+function walkCheck(pid, why) {
+  if ((!WALK.on && why !== 'force') || REC || pid == null || !((SND.master ?? 1) > 0)) return;
+  if (WALK.pid === pid && WALK.cur) return;                   // already playing for them
+  const e = walkEntry(pid); if (!e) { if (WALK.cur && WALK.pid !== pid) walkStop(); return; }
+  const key = WALK.when === 'first' ? 'm|' + pid : WALK.when === 'hole' ? 'h' + S.hole + '|' + pid : null;
+  if (key && walkPlayed[key] && why !== 'force') return;
+  if (!key && why !== 'force' && now() - (WALK.lastAt[pid] || -1e9) < 20000) return;   // "every turn": not twice within 20 s
+  if (why === 'shot' && WALK.when === 'turn') return;              // shot fallback only covers first/hole
+  if (key) { walkPlayed[key] = 1; walkSave(); } WALK.lastAt[pid] = now();
+  walkStop(300); if (MINE.cur && !MINE.cur.paused) { try { MINE.cur.pause(); } catch (x) {} }   // the walkout song wins over other clips
+  if (!localPath(e.file)) return;
+  const a = new Audio(e.file), vol = clamp((e.vol ?? WALK.volume ?? .8) * (SND.master ?? 1), 0, 1), start = Math.max(0, +e.start || 0), secs = Math.max(3, +e.seconds || +WALK.seconds || 15);
+  a.volume = vol; a.addEventListener('loadedmetadata', () => { try { if (start) a.currentTime = start; } catch (x) {} }, { once: true });
+  a.play().catch(x => log('walkout audio', x.message));
+  WALK.cur = a; WALK.pid = pid; MINE.cur = a;                        // custom sounds stay quiet while it plays
+  WALK.timer = setTimeout(() => walkStop(1500), secs * 1000);
+  try { recLine('FFX', 'WALKOUT', { player: S.players[pid] ? 'player' : pid, file: e.file.split('/').pop(), why }); } catch (x) {}
+  if (WALK.showName !== false && CLEAN.on) cleanName((S.players[pid] && S.players[pid].name) || e.name, e.tagline);
+  else if (WALK.showName !== false) { queue.unshift({ key: 'walkout', title: (S.players[pid] && S.players[pid].name) || e.name, text: e.tagline || 'NOW ON THE TEE', quiet: true, pid, exp: now() + 9000, ms: Math.min(secs, 6) * 1000 }); pump(); }
 }
 
 /* v18: the built-in robot voice lines are gone. Add your own recordings in Floor FX Studio → Sounds → My own sounds. */
@@ -807,6 +1069,8 @@ const MOOD = { water:'water', ob:'bad', lost:'bad', unplayable:'bad', bunker:'sa
 const MOOD_COLOR = { water: PAL.water, bad: PAL.bad, sand: PAL.sand, grass: PAL.g };
 const queue = []; let busy = false;
 function react(key, vars = {}, fx, ms) {
+  try { lightsEvent(key); } catch (e) {}
+  if (CLEAN.on) { cleanReact(key, vars); return; }
   const lines = P.lines[key]; if (!lines) return;
   const pf = pickFx(key), ch = pf ? { fx: pf, quiet: pf.quiet } : { fx: fx && allowed(fx) ? fx : null };
   const tt = P.titles[key], title = Array.isArray(tt) ? pick(tt) : (tt || '');
@@ -815,6 +1079,7 @@ function react(key, vars = {}, fx, ms) {
   pump();
 }
 function pump() {
+  while (queue.length && queue[0].key === 'walkout' && (queue[0].pid !== S.current || now() > queue[0].exp)) queue.shift();   // v38: a late walkout name is dropped
   if (busy || !queue.length) return;
   busy = true;
   const b = queue.shift(), el = $('banner'), mood = MOOD[b.key] || '';
@@ -1013,12 +1278,18 @@ try { localStorage.removeItem(PFX_KEY + 'slopeSign2'); } catch (e) {}   // v14-v
    After each finished putt we know the ball speed (shot.launched) and how far it actually rolled
    (start → end, with the up/downhill part taken out). Rolled ÷ chart = this green's factor.
    The median of your recent putts (at this stimp) scales the whole chart: speeds, markers, arrows. */
+/* PUBLIC BUILD: at Pureplay's request, nothing learns from players' putts. Green-speed learning and the
+   automatic cup-height correction are locked off (a hand-set roll % still works), and anything learned
+   by older versions is deleted. */
+if (CONFIG.puttRollCal === 'auto') CONFIG.puttRollCal = 'off';
+if (CONFIG.puttCupOffsetIn === 'auto' || CONFIG.puttCupOffsetIn === '' || CONFIG.puttCupOffsetIn == null) CONFIG.puttCupOffsetIn = 0;
+try { localStorage.removeItem(PFX_KEY + 'rollCal'); localStorage.removeItem(PFX_KEY + 'cupOff'); } catch (e) {}
 const ROLLCAL = { key: PFX_KEY + 'rollCal', pending: null };
 ROLLCAL.d = (() => { try { return JSON.parse(localStorage.getItem(ROLLCAL.key) || 'null') || { s: {}, tok: null }; } catch (e) { return { s: {}, tok: null }; } })();
 if (CONFIG.puttRollCalReset && CONFIG.puttRollCalReset !== ROLLCAL.d.tok) { ROLLCAL.d = { s: {}, tok: CONFIG.puttRollCalReset }; try { localStorage.setItem(ROLLCAL.key, JSON.stringify(ROLLCAL.d)); } catch (e) {} log('green calibration reset'); }
 const rollKey = () => `${+STIMP.value}|${STIMP.game ?? '-'}`;
 function rollInfo() {   // { f: factor, n: putts used, need: putts still needed }
-  const m = CONFIG.puttRollCal ?? 'auto', min = Math.max(1, +CONFIG.puttRollCalMin || 3);
+  const m = CONFIG.puttRollCal ?? 'off', min = Math.max(1, +CONFIG.puttRollCalMin || 3);
   if (m === 'off') return { f: 1, n: 0, mode: 'off' };
   if (m !== 'auto' && isFinite(+m) && +m > 0) return { f: clamp(+m / 100, .4, 2.5), n: 0, mode: 'manual' };
   const a = ROLLCAL.d.s[rollKey()] || [];
@@ -1032,8 +1303,8 @@ function calStart(d, hitMph) {   // at launch of a putt
   ROLLCAL.pending = { shotId: d.shotId, pid: d.playerId, mph: hitMph, start: S.cur ? pickBall(S.cur.distM, S.cur.balls) : null, key: rollKey() };
 }
 function calFinish(d) {   // at the end of that putt
-  const p = ROLLCAL.pending; ROLLCAL.pending = null;
-  if (!p || (d.shotId && p.shotId && d.shotId !== p.shotId) || (CONFIG.puttRollCal ?? 'auto') !== 'auto') return;
+  const p = ROLLCAL.pending; ROLLCAL.pending = null; if (CONFIG.puttRollCal !== 'auto') return;   // public: never learns
+  if (!p || (d.shotId && p.shotId && d.shotId !== p.shotId) || (CONFIG.puttRollCal ?? 'off') !== 'auto') return;
   if (d.outcome === 'Holed' || d.outcome === 'Gimme' || d.holed || (d.endDistToHoleM != null && d.endDistToHoleM < .08)) return;   // the cup stopped it: not a full roll
   if (d.lie && !/green|fringe/i.test(surfaceOf(d.lie) || '')) return;                                                           // rolled off the green
   let rollM = null, dzIn = 0;
@@ -1056,13 +1327,15 @@ function cupOffsetM() {
   const set = CONFIG.puttCupOffsetIn;
   if (set !== 'auto' && set !== '' && set != null && isFinite(+set)) return +set / 39.37;
   const s = CUPOFF.samples; if (s.length < 2) return 0;
-  const m = s.slice().sort((a, b) => a - b)[Math.floor(s.length / 2)];
-  return Math.abs(m) < .2 ? m : 0;
+  const o = s.slice().sort((a, b) => a - b), m = o[Math.floor(o.length / 2)];
+  if (Math.abs(m) < .2) return m;
+  const near = o.filter(v => Math.abs(v - m) < .06).length;   // big offset: use it only if the samples agree (within ~2 in)
+  return near >= Math.max(2, Math.ceil(o.length * .6)) ? m : 0;
 }
-function learnCupOffset(d) {     // ball stopped 3 in - 2.5 ft from the cup on the green: its height ≈ the cup's height
+function learnCupOffset(d) { return;   // public build: never learns from putts     // ball stopped 3 in - 2.5 ft from the cup on the green: its height ≈ the cup's height
   if (!validPos(S.pin) || !validPos(d.end) || !(d.endDistToHoleM > .08 && d.endDistToHoleM < .75)) return;
   if (!/green|fringe/i.test(surfaceOf(d.lie) || 'Green') || Math.abs(flatDist(d.end, S.pin) - d.endDistToHoleM) > .25) return;
-  const v = d.end[2] - S.pin[2]; if (Math.abs(v) > .2) return;
+  const v = d.end[2] - S.pin[2]; if (Math.abs(v) > 3) return;   // v37: was .2 m; a pin height far from the green is fine if it's always off by the same amount
   CUPOFF.samples.push(v); CUPOFF.samples = CUPOFF.samples.slice(-15);
   try { localStorage.setItem(PFX_KEY + 'cupOff', JSON.stringify(CUPOFF.samples)); } catch (e) {}
   log('cup height sample', (v * 39.37).toFixed(2), 'in; offset now', (cupOffsetM() * 39.37).toFixed(2), 'in');
@@ -1075,12 +1348,33 @@ function pickBall(distM, cands) {   // the candidate that agrees with Pureplay's
 }
 function ballCands(pid, ...extra) { const p = S.players[pid] || {}; return [...extra, S.lastEnd[pid], p.ball]; }
 function heightDiffM(cands, distM) { const b = pickBall(distM, cands); return b ? S.pin[2] - b[2] : null; }   // + = pin above ball
+/* v41: Pureplay build 20261210 stopped sending world positions (pin, ball, start/end are null), so cup height
+   can't come from z values anymore. lie.changed now carries elevationToPinM (the cup's height relative to the ball).
+   Positive is taken as "cup above the ball" (uphill); Floor FX double-checks that against the game's own uphill/downhill
+   slope over a few putts and flips it if the game means the opposite. */
+const ELEV = (() => { try { return Object.assign({ agree: 0, disagree: 0 }, JSON.parse(localStorage.getItem('ffx.elevSign') || '{}')); } catch (e) { return { agree: 0, disagree: 0 }; } })();
+const elevOf = l => { if (!l) return null; for (const k of ['elevationToPinM', 'elevationToHoleM', 'elevationToCupM', 'pinElevationM']) if (typeof l[k] === 'number' && isFinite(l[k])) return l[k]; return null; };
+function elevFlip() { return CONFIG.elevSign === 'flip'; }   // v42: Pureplay's value is cup height minus ball height (positive = uphill), so no guessing
+function elevLearn(l) {   // compare the sign with the game's own up/down slope on the green
+  const e = elevOf(l), ud = +l.slopeUpDownDeg;
+  if (e == null || !isFinite(ud) || Math.abs(ud) < .3 || Math.abs(e) < .012 || !/green/i.test(String(l.surface || ''))) return;
+  if ((e > 0) === (ud > 0)) ELEV.agree++; else ELEV.disagree++;
+  try { localStorage.setItem('ffx.elevSign', JSON.stringify({ agree: ELEV.agree, disagree: ELEV.disagree })); } catch (x) {}
+}
 function puttRise(distM, slopeUD, cands = S.cur && S.cur.balls) {
-  const feet = distM * M2FT, b = pickBall(distM, cands);
+  if (CONFIG.puttPlaysLike !== 'on') { PUTT_SRC.v = 'off'; PUTT_SRC.why = 'uphill/downhill is turned off (Studio → Putting)'; return 0; }
+  const feet = distM * M2FT;
+  const pid = S.cur && S.cur.playerId, L = pid != null ? S.lie[pid] : null, ev = elevOf(L);
+  if (ev != null && !S.lieStale[pid]) {
+    const inch = (elevFlip() ? -ev : ev) * 39.37;
+    if (Math.abs(inch) <= Math.max(6, feet * 12 * .1)) { PUTT_SRC.v = 'elevation'; PUTT_SRC.why = `game elevation to pin ${(ev * 39.37).toFixed(1)} in${elevFlip() ? ' (sign flipped)' : ''} · checks ${ELEV.agree}✓/${ELEV.disagree}✗`; return inch; }
+    PUTT_SRC.why = `game elevation ${inch.toFixed(1)} in looked wrong for a ${feet.toFixed(0)} ft putt`;
+  }
+  const b = pickBall(distM, cands);
   if (b) {
     const inch = (S.pin[2] - b[2] + cupOffsetM()) * 39.37;
     if (Math.abs(inch) <= Math.max(4, feet * 12 * .08)) { PUTT_SRC.v = 'heights'; PUTT_SRC.why = `ball z ${b[2].toFixed(3)} · cup z ${S.pin[2].toFixed(3)} · corr ${(cupOffsetM() * 39.37).toFixed(1)} in`; return inch; }
-    PUTT_SRC.why = `height ${inch.toFixed(1)} in rejected`;
+    PUTT_SRC.why = `height ${inch.toFixed(1)} in rejected (pin z ${S.pin[2].toFixed(3)}, ball z ${b[2].toFixed(3)}; learning the cup offset from balls that stop near the cup)`;
   } else PUTT_SRC.why = !validPos(S.pin) ? 'no pin position from game' : 'no ball position matched distance';
   if (CONFIG.puttUseSlope && slopeUD) { PUTT_SRC.v = 'slope'; return Math.tan(slopeUD * Math.PI / 180) * feet * 12; }
   PUTT_SRC.v = 'none'; log('putt height unavailable:', PUTT_SRC.why); return 0;
@@ -1600,9 +1894,27 @@ function drawPuttCross(t, b, st, lockCol) {
 const LOCK = { mode: Q.get('lock') || CONFIG.lockMode || 'auto', state: 'idle', since: 0, ballSignal: false, src: '',
   color: Q.get('lockColor') ? '#' + Q.get('lockColor').replace('#', '') : (CONFIG.boxBallColor || null) };
 const NOBALL = () => CONFIG.boxNoBallColor || '#ff2a2a', FLASH = t => Math.floor(t / clamp(CONFIG.boxFlashMs || 350, 120, 1500)) % 2;
+/* ---- v47 ROOM LIGHTS: Govee / WLED / Hue / Home Assistant / webhook strips react to the game.
+   Floor FX can't talk to lights directly (browsers can't send their network messages), so it asks the small
+   "Floor FX Lights" bridge (lights/floorfx-lights.py, on a Raspberry Pi or the sim PC) to do it. ---- */
+const LIGHTS = (() => { const d = {"on": false, "bridge": "http://raspberrypi.local:8787", "driver": "govee", "govee": {"devices": []}, "wled": {"hosts": []}, "hue": {"bridge": "", "user": "", "lights": [], "group": ""}, "ha": {"url": "http://homeassistant.local:8123", "token": "", "entities": []}, "webhook": {"url": "", "method": "GET"}, "base": {"color": "#ff0000", "bri": 100}, "ballLock": false, "readyColor": "#00ff40", "noBallColor": "#ff0000", "events": {"shot": {"on": false, "fx": "flash", "c": "#ffffff", "c2": "#000000", "n": 1, "ms": 600}, "bomb": {"on": true, "fx": "flash", "c": "#ffffff", "c2": "#000000", "n": 3, "ms": 1400}, "birdie": {"on": true, "fx": "pulse", "c": "#ffc400", "c2": "#000000", "n": 3, "ms": 2400}, "eagle": {"on": true, "fx": "rainbow", "c": "#ffffff", "c2": "#000000", "n": 1, "ms": 6000}, "albatross": {"on": true, "fx": "rainbow", "c": "#ffffff", "c2": "#000000", "n": 1, "ms": 8000}, "holeInOne": {"on": true, "fx": "rainbow", "c": "#ffffff", "c2": "#000000", "n": 1, "ms": 10000}, "par": {"on": false, "fx": "solid", "c": "#00ff40", "c2": "#000000", "n": 1, "ms": 1500}, "bogey": {"on": false, "fx": "solid", "c": "#ff8c00", "c2": "#000000", "n": 1, "ms": 1500}, "double": {"on": true, "fx": "flash", "c": "#ff0000", "c2": "#000000", "n": 2, "ms": 1400}, "triplePlus": {"on": true, "fx": "flash", "c": "#ff0000", "c2": "#000000", "n": 4, "ms": 2400}, "snowman": {"on": true, "fx": "flash", "c": "#ffffff", "c2": "#ff0000", "n": 4, "ms": 2400}, "puttMade": {"on": true, "fx": "flash", "c": "#00ff40", "c2": "#000000", "n": 2, "ms": 1200}, "lipOut": {"on": true, "fx": "flash", "c": "#ff8c00", "c2": "#000000", "n": 2, "ms": 1200}, "water": {"on": true, "fx": "wave", "c": "#0040ff", "c2": "#00c8ff", "n": 1, "ms": 3500}, "bunker": {"on": true, "fx": "solid", "c": "#e8c070", "c2": "#000000", "n": 1, "ms": 2500}, "ob": {"on": true, "fx": "flash", "c": "#ff0000", "c2": "#000000", "n": 3, "ms": 1800}, "lost": {"on": true, "fx": "flash", "c": "#ff0000", "c2": "#000000", "n": 3, "ms": 1800}, "holeStart": {"on": false, "fx": "solid", "c": "#ffffff", "c2": "#000000", "n": 1, "ms": 800}, "matchEnd": {"on": true, "fx": "rainbow", "c": "#ffffff", "c2": "#000000", "n": 1, "ms": 8000}}}, u = SET.lights || {}; const o = Object.assign({}, d, u); o.events = Object.assign({}, d.events, u.events || {}); for (const k in d.events) o.events[k] = Object.assign({}, d.events[k], (u.events || {})[k] || {}); return o; })();
+LIGHTS.lastLock = null;
+function lightsFx(p) {
+  if (!LIGHTS.on || PREVIEW || REC || !LIGHTS.bridge) return;
+  const q = new URLSearchParams(); for (const k of ['fx', 'c', 'c2', 'n', 'ms', 'bri']) if (p[k] != null) q.set(k, String(p[k]).replace('#', ''));
+  try { fetch(String(LIGHTS.bridge).replace(/\/+$/, '') + '/fx?' + q.toString(), { mode: 'no-cors', cache: 'no-store' }).catch(() => {}); } catch (e) {}
+  try { recLine('FFX', 'LIGHTS', { fx: p.fx, c: p.c }); } catch (e) {}
+}
+function lightsEvent(key) { const e = LIGHTS.events[key]; if (e && e.on) lightsFx(e); }
+function lightsLock(st) {
+  if (!LIGHTS.on || !LIGHTS.ballLock) return;
+  const want = st === 'locked' ? 'ready' : (st === 'waiting' || st === 'noball') ? 'noball' : null;
+  if (!want || want === LIGHTS.lastLock) return; LIGHTS.lastLock = want;
+  lightsFx({ fx: 'base', c: want === 'ready' ? LIGHTS.readyColor : LIGHTS.noBallColor, bri: (LIGHTS.base && LIGHTS.base.bri) || 100 });
+}
 function setLock(st) {
   if (LOCK.state === st) return;
-  LOCK.state = st; LOCK.since = now(); log('lock', st);
+  LOCK.state = st; LOCK.since = now(); log('lock', st); try { lightsLock(st); } catch (e) {}
   if (st === 'locked') playSound('tick');
 }
 const useBall = () => LOCK.mode === 'ball' || (LOCK.mode === 'auto' && LOCK.ballSignal);
@@ -1709,7 +2021,7 @@ function drawBox(t) {
 /* =====================================================================
    10. SHOT INFO PANEL: distance to pin, plays-like, club suggestion
    ===================================================================== */
-const S = { lastEnd: {}, lastEndDist: {}, players: {}, hole: null, par: null, yds: null, pin: null, shot: {}, putts: {}, aceThisHole: {}, lie: {},
+const S = { lieAt: {}, doneAt: {}, lieStale: {}, lastEnd: {}, lastEndDist: {}, players: {}, hole: null, par: null, yds: null, pin: null, shot: {}, putts: {}, aceThisHole: {}, lie: {},
   club: {}, bag: {}, current: null, cur: null, lastShot: {}, coordScale: 1, courseName: '', autoClubDone: {} };
 const nameOf = id => String((S.players[id] && S.players[id].name) || (id != null ? `Player ${id}` : 'Golfer')).slice(0, 40);
 const surfaceOf = l => (typeof l === 'string' ? l : l && l.surface) || null;
@@ -1793,7 +2105,7 @@ function renderInfo2() {
     const mph = r.mph, hint = markHint(r.tgtFt), past = r.tgtPx > r.avail;
     html = `<div class="k">PUTT · STIMP ${+STIMP.value.toFixed(1)}${STIMP.src === 'pureplay' ? ' (game)' : ''}</div>${STIMP.game && STIMP.src !== 'pureplay' && Math.abs(STIMP.game - STIMP.value) > .2 ? `<div class="dim">Game green speed ${STIMP.game} (not used)</div>` : ''}${(() => { const ri = rollInfo(); return ri.mode === 'learning' ? `<div class="dim">Learning green speed: ${ri.n} of ${ri.n + ri.need} putts</div>` : ri.mode === 'auto' ? `<div class="dim">Greens roll ${calWord(ri.f)} · ${ri.n} putts</div>` : ri.mode === 'manual' ? `<div class="dim">Green correction ${Math.round(ri.f * 100)}% (set by you)</div>` : ''; })()}
       <div class="big">${r.feet.toFixed(r.feet < 10 ? 1 : 0)}<small>ft</small></div>
-      <div class="row">Putt it <b>${r.playFt.toFixed(1)} ft</b></div><div class="note">${hill}</div>
+      ${r.src === 'off' ? '' : `<div class="row">Putt it <b>${r.playFt.toFixed(1)} ft</b></div><div class="note">${hill}</div>`}
       <div class="club">${mph.toFixed(1)} <small>mph ball speed</small></div>
       ${hint ? `<div class="note">${past ? 'Past the floor — ' : ''}${esc(hint)}</div>` : ''}
       <div class="note" style="margin-top:6px">MPH → roll:</div>
@@ -1870,11 +2182,361 @@ function drawBackground() {
   const c = buildBackground(); g.save(); g.globalAlpha = clamp(+BG.strength || .45, 0, 1); g.drawImage(c, 0, 0); g.restore();
 }
 
+
+/* =====================================================================
+   GROUND: real-looking ground for the lie you're hitting from (fairway, rough, deep rough, sand,
+   green, fringe, tee) + divots. Built-in textures are drawn by Floor FX at true floor scale;
+   each one can be swapped for your own picture in Studio. The hitting box stays dark unless you allow it.
+   ===================================================================== */
+const SURF = Object.assign({ on: true, strength: .85, inBox: false, images: {}, tileFt: {}, rotate: true, divots: true, divotSize: 1.5, chunk: true, sandSplash: true, keepHole: false, puttingGreen: true }, SET.ground || {});
+if (Q.get('ground')) SURF.on = Q.get('ground') !== 'off';
+const GROUND = { cache: {}, imgs: {}, cur: null, prev: null, since: 0, force: null };
+/* built-in photos (in the ground/ folder) and how many feet of floor one copy covers */
+const GROUND_PHOTOS = {};
+const GROUND_TILE = { tee: 2.5, fairway: 5, fringe: 2.5, rough: 3, deepRough: 3.5, sand: 3, green: 2.5, waste: 3 };
+const groundImg = p => { if (!p) return null; const im = GROUND.imgs[p] || (GROUND.imgs[p] = Object.assign(new Image(), { src: p })); return im.complete && im.naturalWidth ? im : null; };
+const groundPhoto = type => SURF.images[type] || (SURF.photos !== false ? GROUND_PHOTOS[type] : null);
+const GROUND_TYPES = ['tee', 'fairway', 'fringe', 'rough', 'deepRough', 'sand', 'green', 'waste'];
+function groundOf(surface) {
+  const s = String(surface || '').toLowerCase();
+  if (!s) return null;
+  if (/deep/.test(s)) return 'deepRough';
+  if (/bunker|sand|hazard/.test(s)) return 'sand';
+  if (/waste/.test(s)) return 'waste';
+  if (/green/.test(s)) return 'green';
+  if (/fringe|collar|apron/.test(s)) return 'fringe';
+  if (/rough|semi|first ?cut/.test(s)) return 'rough';
+  if (/tee/.test(s)) return 'tee';
+  if (/fairway/.test(s)) return 'fairway';
+  return 'fairway';
+}
+function groundNow() {
+  if (GROUND.force) return GROUND.force;
+  if (puttRead && SURF.puttingGreen !== false) return 'green';
+  const c = S.cur; if (!c) return S.hole ? 'tee' : null;
+  return groundOf(c.surface || surfaceOf(S.lie[c.playerId])) || (c.strokeNumber === 1 ? 'tee' : 'fairway');
+}
+function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+function groundAngle() { return SURF.rotate === false ? 0 : LAYOUT.box.rot * Math.PI / 180; }
+function buildGround(type) {
+  const key = [type, W, H, PPF_X(), PPF_Y(), LAYOUT.box.rot, SURF.rotate, groundPhoto(type) || '', SURF.tileFt[type] || ''].join('|');
+  if (GROUND.cache[type] && GROUND.cache[type].key === key) return GROUND.cache[type].cv;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'), P = ppf(), in2px = P / 12, R = rng(type.length * 7919 + 13), a = groundAngle();
+  const img = groundPhoto(type);
+  if (img && localPath(img)) {   // a photo: yours, or the built-in one
+    const im = GROUND.imgs[img] || (GROUND.imgs[img] = Object.assign(new Image(), { src: img }));
+    if (!im.complete || !im.naturalWidth) { im.onload = () => { if (GROUND.cache[type]) GROUND.cache[type].key = ''; }; x.fillStyle = '#103010'; x.fillRect(0, 0, W, H); GROUND.cache[type] = { key: '', cv }; return cv; }
+    const tile = SURF.tileFt[type] != null && SURF.tileFt[type] !== '' ? +SURF.tileFt[type] : (img === GROUND_PHOTOS[type] ? GROUND_TILE[type] : 0);
+    x.save(); x.translate(W / 2, H / 2); x.rotate(a);
+    if (tile > 0) { const sc = tile * P / im.naturalWidth, pat = x.createPattern(im, 'repeat'); pat.setTransform(new DOMMatrix().scale(sc)); x.fillStyle = pat; const Rr = Math.hypot(W, H); x.fillRect(-Rr, -Rr, 2 * Rr, 2 * Rr); }
+    else { const Rr = Math.hypot(W, H), sc = Math.max(Rr / im.naturalWidth, Rr / im.naturalHeight); x.drawImage(im, -im.naturalWidth * sc / 2, -im.naturalHeight * sc / 2, im.naturalWidth * sc, im.naturalHeight * sc); }
+    x.restore(); GROUND.cache[type] = { key, cv }; return cv;
+  }
+  const T = {   // base color, blade length (in), blade count, colors, stripes (ft, contrast), blotches
+    tee:       { base: '#2e7a28', len: .55, n: 60000, cols: ['#3f9a34', '#2c7424', '#4aa83c', '#26661f'], stripe: [2.2, .10], cross: true, blot: .05, scars: 9 },
+    fairway:   { base: '#2f7d2a', len: .6, n: 60000, cols: ['#40a035', '#2d7625', '#4bae3e', '#276a20'], stripe: [1.6, .12], blot: .05 },
+    fringe:    { base: '#348a2f', len: .8, n: 60000, cols: ['#46a83a', '#2f7d28', '#53b546'], stripe: [0, 0], blot: .05 },
+    green:     { base: '#3a9634', len: .3, n: 45000, cols: ['#4cb042', '#378f31', '#56bb4a'], stripe: [1.0, .06], blot: .03 },
+    rough:     { base: '#285f20', len: 2, n: 70000, cols: ['#3a8a2c', '#24561c', '#4b9a35', '#6e8f35', '#1d4a16'], stripe: [0, 0], blot: .1, wild: .55 },
+    deepRough: { base: '#22501a', len: 4.5, n: 60000, cols: ['#3d7f2a', '#1a4113', '#5d8a2e', '#8c8a3c', '#152f10'], stripe: [0, 0], blot: .14, wild: .9, curve: true },
+    sand:      { base: '#e6d3a0', sand: true },
+    waste:     { base: '#b59a68', sand: true, tufts: true }
+  }[type] || {};
+  x.fillStyle = T.base; x.fillRect(0, 0, W, H);
+  x.save(); x.translate(W / 2, H / 2); x.rotate(a); const Rr = Math.hypot(W, H) / 2 + 50;
+  if (T.sand) {
+    for (let i = 0; i < 220; i++) { const px = (R() * 2 - 1) * Rr, py = (R() * 2 - 1) * Rr, r = (1 + R() * 4) * P; const gr = x.createRadialGradient(px, py, 0, px, py, r);
+      gr.addColorStop(0, R() < .6 ? 'rgba(255,245,215,.22)' : 'rgba(150,115,70,.07)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(px - r, py - r, 2 * r, 2 * r); }
+    x.lineWidth = Math.max(1.5, in2px * .25); const gap = in2px * 2.2;   // rake lines
+    for (let yy = -Rr; yy < Rr; yy += gap) { x.strokeStyle = `rgba(110,85,45,${.10 + R() * .08})`; x.beginPath(); for (let xx = -Rr; xx <= Rr; xx += 12) { const y2 = yy + Math.sin(xx / (P * 1.7) + yy) * in2px * .9; xx === -Rr ? x.moveTo(xx, y2) : x.lineTo(xx, y2); } x.stroke(); }
+    for (let i = 0; i < 9000; i++) { x.fillStyle = R() < .5 ? 'rgba(255,248,225,.35)' : 'rgba(95,70,40,.30)'; x.fillRect((R() * 2 - 1) * Rr, (R() * 2 - 1) * Rr, 1 + R() * 2, 1 + R() * 2); }
+    if (T.tufts) for (let i = 0; i < 160; i++) { const cx = (R() * 2 - 1) * Rr, cy = (R() * 2 - 1) * Rr; for (let k = 0; k < 18; k++) { x.strokeStyle = ['#5b7a2a', '#7d8c3a', '#3f5f22'][k % 3]; x.lineWidth = 2; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + (R() - .5) * in2px * 3, cy - R() * in2px * 3); x.stroke(); } }
+  } else {
+    if (T.stripe && T.stripe[0]) { const w = T.stripe[0] * P;   // mowing stripes
+      for (let i = -Math.ceil(Rr / w); i <= Math.ceil(Rr / w); i++) { x.fillStyle = (i & 1) ? `rgba(255,255,255,${T.stripe[1]})` : `rgba(0,0,0,${T.stripe[1]})`; x.fillRect(i * w, -Rr, w + 1, 2 * Rr);
+        if (T.cross) { x.fillStyle = (i & 1) ? `rgba(255,255,255,${T.stripe[1] * .6})` : `rgba(0,0,0,${T.stripe[1] * .6})`; x.fillRect(-Rr, i * w, 2 * Rr, w + 1); } } }
+    for (let i = 0; i < 260; i++) { const px = (R() * 2 - 1) * Rr, py = (R() * 2 - 1) * Rr, r = (.6 + R() * 3) * P, gr = x.createRadialGradient(px, py, 0, px, py, r);   // patchy color
+      gr.addColorStop(0, R() < .5 ? `rgba(255,255,160,${T.blot})` : `rgba(0,0,0,${T.blot * 1.4})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(px - r, py - r, 2 * r, 2 * r); }
+    const L = T.len * in2px, wild = T.wild || .15;
+    x.lineCap = 'round';
+    for (let i = 0; i < T.n; i++) {   // grass blades
+      const px = (R() * 2 - 1) * Rr, py = (R() * 2 - 1) * Rr, l = L * (.5 + R()), th = (R() - .5) * wild * Math.PI, dx = Math.sin(th) * l, dy = -Math.cos(th) * l;
+      x.strokeStyle = T.cols[(R() * T.cols.length) | 0]; x.globalAlpha = .35 + R() * .5; x.lineWidth = Math.max(1, in2px * (T.curve ? .18 : .1) * (.7 + R() * .6));
+      x.beginPath(); x.moveTo(px, py); if (T.curve) x.quadraticCurveTo(px + dx * .2 + (R() - .5) * l * .6, py + dy * .5, px + dx, py + dy); else x.lineTo(px + dx, py + dy); x.stroke();
+    }
+    x.globalAlpha = 1;
+    if (T.scars) for (let i = 0; i < T.scars; i++) drawDivotShape(x, (R() * 2 - 1) * Rr * .7, (R() * 2 - 1) * Rr * .7, (R() - .5) * .6, in2px * 4.5, in2px * 1.6, rng(i * 31 + 7), .55);   // old tee-box divots
+  }
+  x.restore();
+  GROUND.cache[type] = { key, cv }; return cv;
+}
+function drawGround(t) {
+  if (!SURF.on || CONFIG.calibrate) return false;
+  const type = groundNow(); if (!type) return false;
+  if (type !== GROUND.cur) { GROUND.prev = GROUND.cur; GROUND.cur = type; GROUND.since = t; }
+  const k = clamp((t - GROUND.since) / 700, 0, 1), st = clamp(+SURF.strength || .85, .05, 1);
+  g.save();
+  if (GROUND.prev && k < 1) { g.globalAlpha = st * (1 - k); g.drawImage(buildGround(GROUND.prev), 0, 0); }
+  g.globalAlpha = st * (GROUND.prev ? k : 1); g.drawImage(buildGround(type), 0, 0);
+  g.restore(); return true;
+}
+// warm the texture cache a moment after loading so the first switch doesn't stutter
+Object.values(GROUND_PHOTOS).forEach(groundImg);
+setTimeout(() => { if (SURF.on) GROUND_TYPES.forEach((ty, i) => setTimeout(() => { try { buildGround(ty); } catch (e) {} }, i * 250)); }, 1500);
+
+/* ---- v33 GAME PICTURE ON THE FLOOR (through OBS) ----
+   Pureplay's API sends shot data, not pictures. So the picture comes from OBS: a Window/Game Capture of Pureplay
+   placed UNDER this browser source. Floor FX turns that capture on while you putt (or all the time) using OBS's
+   built-in WebSocket server (OBS 28+: Tools → WebSocket Server Settings). While it shows, Floor FX stops drawing
+   its own ground/stripes so the game picture shows through, and keeps the hitting box solid black. */
+const GV = Object.assign({ on: false, when: 'putt', source: 'Pureplay Green View', scene: '', host: 'localhost', port: 4455, password: '', keepBoxDark: true }, SET.gameView || {});
+GV.showing = false; GV.want = null; GV.ws = null; GV.ok = false; GV.items = []; GV.req = {}; GV.n = 0; GV.backoff = 2000;
+GV.dark = () => GV.showing && GV.keepBoxDark !== false;
+const REMOTE = Object.assign({ on: false }, SET.remote || {});   // v45: Floor FX Remote talks to the overlay through OBS's WebSocket
+GV.force = null;   // remote: true = show the game picture now, false = hide, null = automatic
+/* v34: OBS loads a "Local file" browser source from http://absolute/…, which is not a "secure" page, so the browser's
+   built-in crypto (crypto.subtle) is missing there and the OBS password couldn't be computed. Studio (opened in Chrome)
+   had it, which is why the Test button worked but live play didn't. This small SHA-256 works everywhere. */
+function sha256Bytes(bytes) {
+  const K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+  const H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+  const l = bytes.length, n = ((l + 9 + 63) >> 6) << 6, m = new Uint8Array(n); m.set(bytes); m[l] = 0x80;
+  const dv = new DataView(m.buffer); dv.setUint32(n - 4, l * 8 >>> 0); dv.setUint32(n - 8, Math.floor(l / 0x20000000));
+  const w = new Uint32Array(64), r = (x, k) => (x >>> k) | (x << (32 - k));
+  for (let o = 0; o < n; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);
+    for (let i = 16; i < 64; i++) { const a = w[i - 15], b = w[i - 2]; w[i] = (w[i - 16] + (r(a, 7) ^ r(a, 18) ^ (a >>> 3)) + w[i - 7] + (r(b, 17) ^ r(b, 19) ^ (b >>> 10))) >>> 0; }
+    let [a, b, c, d, e, f, g2, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g2)) + K[i] + w[i]) >>> 0, t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      h = g2; g2 = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0; H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g2) >>> 0; H[7] = (H[7] + h) >>> 0;
+  }
+  const out = new Uint8Array(32); H.forEach((v, i) => new DataView(out.buffer).setUint32(i * 4, v)); return out;
+}
+async function gvAuth(pw, salt, ch) {
+  const sha = async s => { const b = new TextEncoder().encode(s);
+    let d; try { if (window.crypto && crypto.subtle) d = new Uint8Array(await crypto.subtle.digest('SHA-256', b)); } catch (e) {}
+    return btoa(String.fromCharCode(...(d || sha256Bytes(b)))); };
+  return sha((await sha(pw + salt)) + ch);
+}
+function gvCall(type, data) {
+  return new Promise((res, rej) => { if (!GV.ws || GV.ws.readyState !== 1) return rej(new Error('OBS not connected'));
+    const id = 'f' + (++GV.n); GV.req[id] = { res, rej }; GV.ws.send(JSON.stringify({ op: 6, d: { requestType: type, requestId: id, requestData: data || {} } }));
+    setTimeout(() => { if (GV.req[id]) { delete GV.req[id]; rej(new Error('OBS did not answer ' + type)); } }, 5000); });
+}
+async function gvFind() {   // every scene (and group) that holds the source, so it works whether OBS projects the Program or a scene of its own
+  let scenes = GV.scene ? [GV.scene] : [];
+  if (!scenes.length) { try { scenes = ((await gvCall('GetSceneList')).scenes || []).map(s => s.sceneName); } catch (e) {}
+    try { scenes = scenes.concat((await gvCall('GetGroupList')).groups || []); } catch (e) {} }   // v35: captures inside a group count too
+  const norm = s => String(s || '').trim().toLowerCase(), want = norm(GV.source), items = [];
+  for (const sceneName of scenes) {   // v35: match the name without caring about capitals or extra spaces
+    try { const r = await gvCall('GetSceneItemList', { sceneName }); (r.sceneItems || []).forEach(it => { if (norm(it.sourceName) === want) items.push({ sceneName, sceneItemId: it.sceneItemId }); }); }
+    catch (e) { try { const r = await gvCall('GetGroupSceneItemList', { sceneName }); (r.sceneItems || []).forEach(it => { if (norm(it.sourceName) === want) items.push({ sceneName, sceneItemId: it.sceneItemId }); }); } catch (x) {} }
+  }
+  GV.items = items;
+  try { recLine('FFX', 'OBS', { source: GV.source, found_in: items.map(i => i.sceneName) }); } catch (e) {}
+  if (!items.length) setStatus(`OBS: no source named "${GV.source}" found. Add a Window Capture of Pureplay with that name under the Floor FX source.`, true);
+  else { log('game picture source found in', items.map(i => i.sceneName).join(', ')); setStatus('OBS connected: game picture ready ✔'); }
+  GV.want = null; gvSync();
+}
+/* v35: every 2 s, check OBS really shows/hides the capture the way Floor FX wants, and fix it if not
+   (covers a missed command, the Studio test, or someone clicking the eye icon in OBS) */
+setInterval(async () => {
+  if (!GV.on || !GV.ok || !GV.items.length || GV.want == null || GV.checking) return; GV.checking = true;
+  try { for (const it of GV.items) { const r = await gvCall('GetSceneItemEnabled', it);
+    if (r && r.sceneItemEnabled !== GV.want) { log('OBS: capture was', r.sceneItemEnabled ? 'showing' : 'hidden', '→ fixing'); await gvCall('SetSceneItemEnabled', Object.assign({ sceneItemEnabled: GV.want }, it)); } } }
+  catch (e) {} GV.checking = false;
+}, 2000);
+function gvConnect() {
+  if (!(GV.on || REMOTE.on) || PREVIEW || REC) return;
+  let ws; try { ws = new WebSocket(`ws://${GV.host || 'localhost'}:${+GV.port || 4455}`); } catch (e) { return gvRetry(); }
+  GV.ws = ws; GV.ok = false;
+  ws.onmessage = async e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+    if (m.op === 0) { const a = m.d && m.d.authentication, d = { rpcVersion: 1, eventSubscriptions: REMOTE.on ? 1 : 0 };   // 1 = General events (carries the Remote's messages)
+      if (a) { if (!GV.password) { setStatus('OBS asks for a password: type it in Studio (OBS connection).', true); return ws.close(); }
+        try { d.authentication = await gvAuth(GV.password, a.salt, a.challenge); } catch (x) { setStatus('OBS password check failed: ' + x.message, true); try { recLine('FFX', 'OBS', { error: String(x.message) }); } catch (y) {} return ws.close(); } }
+      ws.send(JSON.stringify({ op: 1, d })); }
+    else if (m.op === 2) { GV.ok = true; GV.backoff = 2000; try { recLine('FFX', 'OBS', { connected: true }); } catch (x) {} if (GV.on) gvFind(); if (REMOTE.on) remoteSend(); }
+    else if (m.op === 5 && m.d && m.d.eventType === 'CustomEvent') { try { remoteCmd(m.d.eventData || {}); } catch (x) { log('remote', x); } }
+    else if (m.op === 7) { const r = GV.req[m.d.requestId]; if (r) { delete GV.req[m.d.requestId]; (m.d.requestStatus && m.d.requestStatus.result) ? r.res(m.d.responseData || {}) : r.rej(new Error((m.d.requestStatus && m.d.requestStatus.comment) || 'failed')); } } };
+  ws.onclose = e => { GV.ok = false; GV.showing = false; if (e.code === 4009) { setStatus('OBS: wrong WebSocket password (Studio → Putting → Game picture on the floor).', true); GV.backoff = 60000; } gvRetry(); };
+  ws.onerror = () => {};
+}
+function gvRetry() { setTimeout(gvConnect, GV.backoff); GV.backoff = Math.min(GV.backoff * 2, 60000); }
+function gvSync() {
+  if (!GV.on || !GV.ok || !GV.items.length) { if (GV.showing) document.documentElement.classList.remove('gvon'); GV.showing = false; GV.want = null; return; }
+  const want = GV.force != null ? GV.force : GV.when === 'always' ? true : GV.when === 'green' ? !!(puttRead || (S.cur && S.cur.isPutt)) : !!puttRead;
+  if (want === GV.want) return; GV.want = want;
+  GV.items.forEach(it => gvCall('SetSceneItemEnabled', { sceneName: it.sceneName, sceneItemId: it.sceneItemId, sceneItemEnabled: want }).catch(e => log('OBS', e.message)));
+  GV.showing = want; document.documentElement.classList.toggle('gvon', want); try { recLine('FFX', 'GAME PICTURE', { show: want }); } catch (e) {}
+}
+setInterval(() => { try { gvSync(); } catch (e) {} }, 250);
+addEventListener('beforeunload', () => { try { if (GV.showing && GV.when !== 'always') GV.items.forEach(it => GV.ws.send(JSON.stringify({ op: 6, d: { requestType: 'SetSceneItemEnabled', requestId: 'bye', requestData: { sceneName: it.sceneName, sceneItemId: it.sceneItemId, sceneItemEnabled: false } } }))); } catch (e) {} });
+/* ---- v45 SCORE STRIP: a small line by the ball — hole strokes, putts, round score, last shot ---- */
+const STRIP = Object.assign({ on: false, corner: 'bottom-middle', x: .4, y: .86, rot: 0, size: 1, show: { hole: true, putts: true, round: true, last: true } }, SET.scoreStrip || {});
+S.round = S.round || {}; S.lastShot = S.lastShot || {};
+function stripRender() {
+  const el = $('scoreStrip'); if (!el) return;
+  const pid = S.current ?? (S.cur && S.cur.playerId), sh = STRIP.show || {};
+  if (!STRIP.on || pid == null || !S.players[pid]) { el.classList.remove('show'); return; }
+  const r = S.round[pid] || {}, parts = [], tp = r.toPar;
+  if (sh.hole !== false && S.hole != null) parts.push(`HOLE ${S.hole}${r.hole != null ? ` · <b>${r.hole}</b> ${r.hole === 1 ? 'STROKE' : 'STROKES'}` : ''}`);
+  if (sh.putts !== false && (S.putts[pid] || 0) > 0) parts.push(`<b>${S.putts[pid]}</b> ${S.putts[pid] === 1 ? 'PUTT' : 'PUTTS'}`);
+  if (sh.round !== false && tp != null) parts.push(`ROUND <b>${tp === 0 ? 'E' : (tp > 0 ? '+' : '') + tp}</b>`);
+  const ls = S.lastShot[pid];
+  if (sh.last !== false && ls) parts.push(`LAST <b>${ls}</b>`);
+  const html = `<span class="nm">${esc(nameOf(pid))}</span>` + parts.map(p => `<span>${p}</span>`).join('<i>·</i>');
+  if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; placeEl(el, STRIP, +STRIP.size || 1); }
+  el.classList.add('show');
+}
+function stripEvent(name, d) {
+  if (name === 'match.started') { S.round = {}; S.lastShot = {}; }
+  if (name === 'score.updated' && d.playerId != null) { const r = S.round[d.playerId] = S.round[d.playerId] || {}; if (d.holeStrokes != null) r.hole = d.holeStrokes; if (d.totalStrokes != null) r.total = d.totalStrokes; }
+  if (name === 'shot.completed' && d.playerId != null) {
+    const r = S.round[d.playerId] = S.round[d.playerId] || {}; if (d.holeStrokes != null) r.hole = d.holeStrokes;
+    if (d.isPutt) S.lastShot[d.playerId] = `${(((d.totalM ?? ((d.startDistToHoleM || 0) - (d.endDistToHoleM || 0))) || 0) * M2FT).toFixed(0)} FT PUTT`;
+    else if (d.totalM != null) S.lastShot[d.playerId] = `${ydNum(d.totalM)} ${IMP ? 'YDS' : 'M'}`;
+  }
+  if (name === 'hole.started') for (const k in S.round) S.round[k].hole = 0;
+  if (name === 'hole.completed') (d.results || []).forEach(x => { const r = S.round[x.playerId] = S.round[x.playerId] || {}; r.done = (r.done || 0) + (x.grossToPar || 0); r.toPar = r.done; });
+  if (name === 'state.snapshot' && d && Array.isArray(d.players)) d.players.forEach(p => { if (p.playerId == null) return; const r = S.round[p.playerId] = S.round[p.playerId] || {};
+    if (p.toPar != null) { r.toPar = p.toPar; r.done = p.toPar; } if (p.hole && p.hole.strokes != null) r.hole = p.hole.strokes; if (p.hole && p.hole.putts != null) S.putts[p.playerId] = p.hole.putts; });
+  stripRender();
+}
+
+/* ---- v45 PUTT SPEED STATS: did you hit the speed Floor FX called for? (for the Remote) ---- */
+const PSTAT = (() => { try { return JSON.parse(sessionStorage.getItem('ffx.pstat') || 'null') || { n: 0, onSpeed: 0, sumDiff: 0, made: 0, last: [] }; } catch (e) { return { n: 0, onSpeed: 0, sumDiff: 0, made: 0, last: [] }; } })();
+PSTAT.pend = null;
+function pstatLaunch(d) { if (!puttRead || !d) return; const called = puttPlayMph(puttRead), hit = (d.ballSpeedMs || 0) * 2.23694; if (!(hit > 0)) return; PSTAT.pend = { shotId: d.shotId, called, hit, ft: puttRead.feet }; }
+function pstatDone(d) {
+  const p = PSTAT.pend; if (!p || !d || (d.shotId && p.shotId && d.shotId !== p.shotId)) return; PSTAT.pend = null;
+  const diff = p.hit - p.called, made = d.outcome === 'Holed' || d.outcome === 'Gimme' || (d.endDistToHoleM != null && d.endDistToHoleM < .06);
+  PSTAT.n++; PSTAT.sumDiff += diff; if (Math.abs(diff) <= .25) PSTAT.onSpeed++; if (made) PSTAT.made++;
+  PSTAT.last.unshift({ ft: +p.ft.toFixed(1), called: +p.called.toFixed(1), hit: +p.hit.toFixed(1), made }); PSTAT.last = PSTAT.last.slice(0, 8);
+  try { sessionStorage.setItem('ffx.pstat', JSON.stringify({ n: PSTAT.n, onSpeed: PSTAT.onSpeed, sumDiff: PSTAT.sumDiff, made: PSTAT.made, last: PSTAT.last })); } catch (e) {}
+  remoteSend();
+}
+
+/* ---- v45 FLOOR FX REMOTE: commands arrive as OBS "custom events"; the overlay answers with its state ---- */
+function remoteState() {
+  return { ffx: 'state', style: CLEAN.on ? 'clean' : 'classic', heckles: SND.mine !== false, sound: (SND.master ?? 1) > 0, logo: !LOGO.hidden, logoAvail: !!(LOGO.on && LOGO.image),
+    strip: !!STRIP.on, gv: { on: !!GV.on, found: GV.items.length > 0, force: GV.force, showing: GV.showing },
+    walk: (WALK.players || []).filter(e => e && e.file && e.name && e.enabled !== false).map(e => e.name),
+    players: Object.values(S.players).map(p => p && p.name).filter(Boolean), hole: S.hole, playsLike: CONFIG.puttPlaysLike === 'on',
+    stats: { n: PSTAT.n, onSpeed: PSTAT.onSpeed, avgDiff: PSTAT.n ? +(PSTAT.sumDiff / PSTAT.n).toFixed(2) : 0, made: PSTAT.made, last: PSTAT.last } };
+}
+function remoteSend() { if (!REMOTE.on || !GV.ok) return; gvCall('BroadcastCustomEvent', { eventData: remoteState() }).catch(() => {}); }
+function setStyle(clean) {
+  CLEAN.on = !!clean; const de = document.documentElement; de.classList.toggle('clean', CLEAN.on); de.classList.toggle('cleanlogo', CLEAN.on && !!CLEAN.showLogo);
+  try { renderInfo(); hud(); } catch (e) {}
+}
+function remoteCmd(e) {
+  if (!e || e.ffx !== 'cmd') return;
+  const v = e.value;
+  switch (e.cmd) {
+    case 'style': setStyle(v === 'clean'); break;
+    case 'heckles': SND.mine = !!v; if (!v && MINE.cur && MINE.cur !== WALK.cur) { try { MINE.cur.pause(); } catch (x) {} } break;
+    case 'sound': if (v) SND.master = REMOTE.prevMaster || SND.master || 1; else { REMOTE.prevMaster = SND.master || 1; SND.master = 0; walkStop(200); try { if (MINE.cur) MINE.cur.pause(); } catch (x) {} } break;
+    case 'logo': LOGO.hidden = !v; break;
+    case 'strip': STRIP.on = !!v; stripRender(); break;
+    case 'gv': GV.force = v === 'show' ? true : v === 'hide' ? false : null; GV.want = null; break;
+    case 'walkout': { const n = walkNorm(v), pid = Object.keys(S.players).find(k => walkNorm(S.players[k] && S.players[k].name) === n);
+      if (pid != null) walkCheck(isNaN(+pid) ? pid : +pid, 'force'); else { S.players.__remote = { name: v }; walkCheck('__remote', 'force'); } break; }
+    case 'walkstop': walkStop(400); break;
+    case 'statsReset': Object.assign(PSTAT, { n: 0, onSpeed: 0, sumDiff: 0, made: 0, last: [], pend: null }); try { sessionStorage.removeItem('ffx.pstat'); } catch (x) {} break;
+    case 'ping': break;
+  }
+  remoteSend();
+}
+function maskFill() { g.clearRect(0, 0, W, H); if (GV.dark()) { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); } }
+
+/* ---- DIVOTS ---- */
+const DIVOTS = [];
+const PAT = {};
+function photoPat(x, type, ft) {   // a fill pattern made from a ground photo at real size
+  const src = groundPhoto(type), im = groundImg(src); if (!im) return null;
+  const k = src + '|' + ft + '|' + ppf(); let p = PAT[k]; if (!p) { p = PAT[k] = x.createPattern(im, 'repeat'); p.setTransform(new DOMMatrix().scale(ft * ppf() / im.naturalWidth)); } return p;
+}
+function drawDivotShape(x, cx, cy, ang, len, wid, R, alpha = 1, lie = 'fairway') {
+  const soil = photoPat(x, 'waste', 2), turf = photoPat(x, lie === 'sand' || lie === 'waste' ? 'fairway' : lie, GROUND_TILE[lie] || 2.5);
+  if (!soil || !turf) return drawDivotDrawn(x, cx, cy, ang, len, wid, R, alpha);
+  const pts = []; for (let i = 0; i < 22; i++) { const th = i / 22 * Math.PI * 2, rr = 1 + (R() - .5) * .3; pts.push([Math.cos(th) * wid / 2 * rr, Math.sin(th) * len / 2 * rr]); }
+  const path = (sc = 1) => { x.beginPath(); pts.forEach(([px, py], i) => i ? x.lineTo(px * sc, py * sc) : x.moveTo(px * sc, py * sc)); x.closePath(); };
+  x.save(); x.translate(cx, cy); x.rotate(ang); x.globalAlpha = alpha;
+  x.fillStyle = turf; path(1.18); x.fill(); x.fillStyle = 'rgba(255,240,190,.16)'; path(1.18); x.fill();   // scuffed, lighter grass around the hole
+  x.fillStyle = soil; path(); x.fill();                                                                       // the soil, from your dirt photo
+  const gr = x.createRadialGradient(0, len * .08, 0, 0, 0, Math.max(len, wid) / 2); gr.addColorStop(0, 'rgba(35,20,8,.62)'); gr.addColorStop(.75, 'rgba(45,28,12,.30)'); gr.addColorStop(1, 'rgba(60,40,20,.05)');
+  x.fillStyle = gr; path(); x.fill();                                                                         // dug-out depth
+  const sh = x.createLinearGradient(0, -len / 2, 0, -len / 6); sh.addColorStop(0, 'rgba(0,0,0,.45)'); sh.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = sh; path(); x.fill();   // shadow under the back lip
+  for (let i = 0; i < 55; i++) { const th = R() * Math.PI * 2, rr = .95 + R() * .3, px = Math.cos(th) * wid / 2 * rr, py = Math.sin(th) * len / 2 * rr;   // torn blades on the rim
+    x.strokeStyle = ['rgba(90,140,40,.9)', 'rgba(60,110,25,.9)', 'rgba(140,150,70,.8)'][i % 3]; x.lineWidth = 1.4; x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(th) * len * .07 * R(), py + Math.sin(th) * len * .07 * R()); x.stroke(); }
+  x.fillStyle = soil; for (let i = 0; i < 14; i++) { x.beginPath(); x.arc((R() - .5) * wid * 1.6, (R() - .2) * len * 1.3, 1.5 + R() * 3, 0, 7); x.fill(); }   // thrown soil crumbs
+  x.restore();
+}
+function drawDivotDrawn(x, cx, cy, ang, len, wid, R, alpha = 1) {   // (no photos) torn turf hole: dark soil, lighter dry edge, ragged grass rim
+  const pts = []; for (let i = 0; i < 18; i++) { const th = i / 18 * Math.PI * 2, rr = 1 + (R() - .5) * .35; pts.push([Math.cos(th) * wid / 2 * rr, Math.sin(th) * len / 2 * rr]); }
+  x.save(); x.translate(cx, cy); x.rotate(ang); x.globalAlpha = alpha;
+  const path = () => { x.beginPath(); pts.forEach(([px, py], i) => i ? x.lineTo(px, py) : x.moveTo(px, py)); x.closePath(); };
+  x.fillStyle = '#6b4a2c'; path(); x.fill();
+  const gr = x.createRadialGradient(0, len * .1, 0, 0, 0, len / 2); gr.addColorStop(0, '#3b2614'); gr.addColorStop(.7, '#55391f'); gr.addColorStop(1, 'rgba(120,90,55,.9)'); x.fillStyle = gr; path(); x.fill();
+  for (let i = 0; i < 70; i++) { const th = R() * Math.PI * 2, px = Math.cos(th) * wid / 2 * (.9 + R() * .3), py = Math.sin(th) * len / 2 * (.9 + R() * .3);   // ragged grass rim
+    x.strokeStyle = ['#3f8f32', '#2f7526', '#5aa844'][i % 3]; x.lineWidth = 1.5; x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(th) * len * .08 * R(), py + Math.sin(th) * len * .08 * R()); x.stroke(); }
+  for (let i = 0; i < 26; i++) { x.fillStyle = R() < .5 ? '#7a5634' : '#2e1d0f'; x.beginPath(); x.arc((R() - .5) * wid * .8, (R() - .5) * len * .8, 1 + R() * 2.5, 0, 7); x.fill(); }   // loose soil crumbs
+  x.restore();
+}
+function makeDivot(club, surface, dirDeg) {
+  if (!SURF.divots) return;
+  const ty = groundOf(surface) || 'fairway', isSand = ty === 'sand' || ty === 'waste';
+  if (isSand ? !SURF.sandSplash : !/iron|wedge|hybrid|^\d+i$|^[pgsla]w$|\b(pw|gw|sw|lw|aw)\b/i.test(club || '')) return;
+  if (ty === 'green') return;
+  const F = shotFrame(), in2px = ppf() / 12, s = clamp(+SURF.divotSize || 1, .4, 3), th = (dirDeg || 0) * Math.PI / 180;
+  const fx = F.fx * Math.cos(th) + F.rx * Math.sin(th), fy = F.fy * Math.cos(th) + F.ry * Math.sin(th);
+  const lenIn = (ty === 'deepRough' ? 3.5 : ty === 'rough' ? 4 : 5) * s, cx = BX() + fx * in2px * (1 + lenIn / 2), cy = BY() + fy * in2px * (1 + lenIn / 2);
+  const ang = Math.atan2(fy, fx) - Math.PI / 2;
+  DIVOTS.push({ kind: isSand ? 'sand' : 'divot', lie: ty, x: cx, y: cy, ang, len: lenIn * in2px, wid: (isSand ? lenIn * 1.1 : 1.7 * s) * in2px, born: now(), seed: (Math.random() * 1e9) | 0,
+    chunk: !isSand && SURF.chunk !== false ? { fx, fy, dist: (2 + Math.random() * 2.5) * ppf(), spin: (Math.random() - .5) * 14 } : null });
+  if (DIVOTS.length > 12) DIVOTS.shift();
+}
+function drawDivots(t) {
+  for (let i = DIVOTS.length - 1; i >= 0; i--) {
+    const d = DIVOTS[i], age = (t - d.born) / 1000; if (d.dead && t - d.dead > 600) { DIVOTS.splice(i, 1); continue; }
+    const fade = d.dead ? 1 - (t - d.dead) / 600 : 1, R = rng(d.seed);
+    if (d.kind === 'sand') {   // sand blast crater + spray
+      g.save(); g.globalAlpha = fade; g.translate(d.x, d.y); g.rotate(d.ang);
+      const sp = photoPat(g, 'sand', GROUND_TILE.sand); if (sp) { g.fillStyle = sp; g.beginPath(); g.ellipse(0, 0, d.wid / 2, d.len / 2, 0, 0, 7); g.fill(); }
+      const gr = g.createRadialGradient(0, 0, 0, 0, 0, d.wid / 2); gr.addColorStop(0, sp ? 'rgba(90,70,40,.55)' : '#8d7246'); gr.addColorStop(.6, '#b39563'); gr.addColorStop(1, 'rgba(230,210,160,0)'); g.fillStyle = gr; g.beginPath(); g.ellipse(0, 0, d.wid / 2, d.len / 2, 0, 0, 7); g.fill();
+      if (age < 1.2) for (let k = 0; k < 40; k++) { const sp = age * (120 + R() * 260), an = -Math.PI / 2 + (R() - .5) * 1.4; g.fillStyle = `rgba(235,215,165,${1 - age / 1.2})`; g.fillRect(Math.cos(an) * sp * .5, Math.sin(an) * sp, 3, 3); }
+      g.restore(); continue;
+    }
+    drawDivotShape(g, d.x, d.y, d.ang, d.len, d.wid, R, fade, d.lie);
+    if (d.chunk) {   // the piece of turf flying out and landing
+      const c = d.chunk, k = clamp(age / .9, 0, 1), dist = c.dist * k, hop = Math.sin(k * Math.PI) * c.dist * .25;
+      const px = d.x + c.fx * dist, py = d.y + c.fy * dist - hop * .3;
+      g.save(); g.globalAlpha = fade; g.translate(px, py); g.rotate(d.ang + (k < 1 ? c.spin * k : c.spin)); const sc = k < 1 ? 1 + Math.sin(k * Math.PI) * .35 : 1;
+      g.scale(sc, sc); const so = photoPat(g, 'waste', 2), tu = photoPat(g, d.lie === 'sand' ? 'fairway' : d.lie, GROUND_TILE[d.lie] || 2.5);
+      g.fillStyle = so || '#5a3c22'; g.fillRect(-d.wid / 2, -d.len / 2.4, d.wid, d.len / 1.2); if (so) { g.fillStyle = 'rgba(40,25,10,.35)'; g.fillRect(-d.wid / 2, -d.len / 2.4, d.wid, d.len / 1.2); }
+      g.fillStyle = tu || '#3e8f33'; g.fillRect(-d.wid / 2, -d.len / 2.4, d.wid, d.len / 2.6);
+      g.restore();
+    }
+  }
+}
+function clearDivots(all) {   // at the next shot: anything inside the hitting box goes (keeps the ball area dark); the rest stays if "keep until the hole is over"
+  const b = LAYOUT.box, a = -b.rot * Math.PI / 180, inBox = (x, y) => { const dx = x - b.x * W, dy = y - b.y * H; return Math.abs(dx * Math.cos(a) - dy * Math.sin(a)) <= b.w / 2 + 20 && Math.abs(dx * Math.sin(a) + dy * Math.cos(a)) <= b.h / 2 + 20; };
+  DIVOTS.forEach(d => { if (!d.dead && (all || !SURF.keepHole || inBox(d.x, d.y))) d.dead = now(); });
+}
+
 let last = now();
-function frame() {
+function frameDraw() {
   const t = now(), dt = Math.min(.05, (t - last) / 1000); last = t;
+  g = gMain; gTop.clearRect(0, 0, W, H);
   g.clearRect(0, 0, W, H);
-  drawBackground();
+  if (CLEAN.on) { cleanFrame(t, dt); cleanMaskAndBox(t); return; }   // v39: the Clean style draws everything itself
+  if (!GV.showing && !drawGround(t)) drawBackground();   // game picture showing: let it through
   for (let i = lines.length - 1; i >= 0; i--) {
     const l = lines[i], age = (t - l.born) / 1000; if (age > l.life) { lines.splice(i, 1); continue; }
     const prog = Math.min(1, age / l.draw), n = Math.max(2, Math.floor(l.pts.length * prog)), fade = age > l.life - 1.2 ? (l.life - age) / 1.2 : 1;
@@ -1885,8 +2547,10 @@ function frame() {
     if (prog < 1) { const h = l.pts[n - 1]; g.fillStyle = PAL.w; g.beginPath(); g.arc(h[0], h[1], l.width * 1.4, 0, Math.PI * 2); g.fill(); }
     g.restore();
   }
-  if (puttRead) drawPutt(t, dt);
-  if (puttDir && CONFIG.puttDirLine !== false) drawPuttDir(t);
+  try { puttVisStep(t, dt); } catch (e) { PV.a = 1; }
+  if (puttRead && PV.a > .01) drawPutt(t, dt);
+  if (puttDir && CONFIG.puttDirLine !== false && PV.a > .01) drawPuttDir(t);
+  if (CONFIG.animsOnTop) g = gTop;   // v46: animations go on the top canvas
   g.save(); areaXf();   // ---- everything below here is "animations": drawn inside the animation area ----
 
   if (stakes && t - stakes < 3500) {
@@ -1943,16 +2607,29 @@ function frame() {
     g.restore();
   }
   g.restore();   // ---- end of animation area ----
+  g = gMain;
 
   // keep the hitting box dark so projected light never hits the ball/launch monitor zone
-  if (CONFIG.maskBox && !CONFIG.calibrate) {
+  if (CONFIG.maskBox && !CONFIG.calibrate && (!(SURF.on && SURF.inBox) || GV.dark())) {
     if (puttRead && Q.get('puttMask') !== 'box') { const [px, py] = puttSpot(), rr = CONFIG.puttBallZoneIn / 12 * ppf();
-      g.save(); g.beginPath(); g.arc(px, py, rr, 0, 7); g.clip(); g.clearRect(0, 0, W, H); g.restore();
-      if (CONFIG.puttKeepBoxDark) { g.save(); boxPath(); g.clip(); g.clearRect(0, 0, W, H); g.restore(); } }
-    else { g.save(); boxPath(); g.clip(); g.clearRect(0, 0, W, H); g.restore(); }
+      g.save(); g.beginPath(); g.arc(px, py, rr, 0, 7); g.clip(); maskFill(); g.restore();
+      if (CONFIG.puttKeepBoxDark) { g.save(); boxPath(); g.clip(); maskFill(); g.restore(); } }
+    else { g.save(); boxPath(); g.clip(); maskFill(); g.restore(); }
   }
+  if (DIVOTS.length) drawDivots(t);   // after the dark-box mask: the ball is gone, the divot shows where it was hit
   if (!CONFIG.calibrate) drawBox(t);
   if (CONFIG.calibrate) drawCalibration(t);
+}
+function topPunch() {   // keep the hitting box (and the putting ball spot) dark on the top canvas too
+  if (!CONFIG.animsOnTop || !CONFIG.maskBox || CONFIG.calibrate) return;
+  g = gTop; g.save(); boxPath(); g.clip(); g.clearRect(0, 0, W, H); g.restore();
+  if (puttRead) { const [px, py] = puttSpot(), rr = CONFIG.puttBallZoneIn / 12 * ppf(); g.save(); g.beginPath(); g.arc(px, py, rr, 0, 7); g.clip(); g.clearRect(0, 0, W, H); g.restore(); }
+  g = gMain;
+}
+function frame() {   // v32: if anything fails to draw, log it once and keep the floor running
+  try { frameDraw(); topPunch(); }
+  catch (e) { if (frame.err !== e.message) { frame.err = e.message; log('draw error', e); try { recLine('FFX', 'DRAW ERROR', { msg: String(e.message), at: String(e.stack || '').split('\n')[1] || '' }); } catch (x) {} }
+    try { g = gMain; for (const c of [gMain, gTop]) { if (c.reset) c.reset(); else { c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; } } } catch (x) {} }
   requestAnimationFrame(frame);
 }
 
@@ -2060,6 +2737,27 @@ function updateHand() {
 }
 setInterval(() => { try { renderPuttChart(); } catch (e) {} }, 400);
 let puttDir = null;
+/* v37 PUTT LINE vs ANIMATIONS: PV.a (0..1) fades the putt line, its labels, the start line and the putt chart.
+   "Wait for animations": hidden while any animation plays, appears (drawing itself out fresh) once they finish.
+   "Clear after the putt": fades away a set time after the ball stops, so the celebration isn't covered. */
+const PV = { a: 1, quiet: 9, waited: 0, of: null, clearAt: 0, seen: false };
+function animAny() {
+  try { return animBusy() || actors.length > 0 || bolts.length > 0 || clouds.length > 0 || parts.length > 0 || rings.length > 0 || blades.length > 0 || !!(stakes && now() - stakes < 3500); }
+  catch (e) { return false; }
+}
+function puttVisStep(t, dt) {
+  if (PV.of !== puttRead) { PV.of = puttRead; PV.waited = 0; PV.clearAt = 0; PV.seen = false; if (CONFIG.puttWaitAnims && puttRead) PV.a = 0; }
+  if (!puttRead && !puttDir) { PV.a = 1; return; }
+  let want = true;
+  if (CONFIG.puttWaitAnims) {
+    const busy = animAny(); PV.quiet = busy ? 0 : PV.quiet + dt; if (busy) PV.waited += dt;
+    want = (!busy && PV.quiet >= (+CONFIG.puttWaitDelay || 0)) || PV.waited > 8;   // never wait more than 8 s
+  }
+  if (PV.clearAt && t >= PV.clearAt) want = false;
+  if (want && !PV.seen && puttRead) { PV.seen = true; if (PV.a < .05) puttRead.born = t; }   // first appearance: let it draw itself out
+  PV.a = clamp(PV.a + (want ? dt / .35 : -dt / .2), 0, 1);
+  const pc = $('puttChart'); if (pc) pc.style.opacity = (CONFIG.puttWaitAnims || PV.clearAt) && pc.classList.contains('show') ? PV.a : '';
+}
 function startPuttDir(d) {
   const deg = [d.directionDeg, d.horizontalLaunchAngleDeg, d.hla, d.launchDirectionDeg, d.azimuthDeg].find(v => typeof v === 'number' && isFinite(v));
   if (deg == null || !puttRead || CONFIG.puttDirLine === false) { puttDir = null; return; }
@@ -2070,18 +2768,18 @@ function drawPuttDir(t) {
   const age = (t - P.born) / 1000, grow = Math.min(1, age / .7), ok = Math.abs(P.deg) <= (+CONFIG.puttDirStraightDeg || .5);
   const th = clamp(P.deg * (+CONFIG.puttDirExaggerate || 4), -35, 35) * Math.PI / 180, ux = P.fx * Math.cos(th) + P.rx * Math.sin(th), uy = P.fy * Math.cos(th) + P.ry * Math.sin(th);
   const L = P.len * grow, ex = P.sx + ux * L, ey = P.sy + uy * L, col = ok ? PAL.g : PAL.a;
-  g.save(); g.lineCap = 'round'; g.strokeStyle = col; g.shadowColor = col; g.shadowBlur = 20; g.lineWidth = 9;
+  g.save(); g.globalAlpha = PV.a; g.lineCap = 'round'; g.strokeStyle = col; g.shadowColor = col; g.shadowBlur = 20; g.lineWidth = 9;
   g.beginPath(); g.moveTo(P.sx, P.sy); g.lineTo(ex, ey); g.stroke();
   if (grow >= 1) { const hx = -ux, hy = -uy; g.fillStyle = col; g.beginPath(); g.moveTo(ex + ux * 22, ey + uy * 22);
     g.lineTo(ex + hx * 10 + -hy * 16, ey + hy * 10 + hx * 16); g.lineTo(ex + hx * 10 + hy * 16, ey + hy * 10 - hx * 16); g.fill(); }
   g.shadowBlur = 0; g.restore();
-  if (grow >= 1) { const lx = clamp(P.sx + ux * L * .55 + (P.deg >= 0 ? P.rx : -P.rx) * 120, 200, W - 200), ly = clamp(P.sy + uy * L * .55 + (P.deg >= 0 ? P.ry : -P.ry) * 120, 50, H - 50);
-    txt(ok ? 'STRAIGHT' : `${Math.abs(P.deg).toFixed(1)}° ${P.deg > 0 ? 'RIGHT' : 'LEFT'}`, lx, ly, 46, col); }
+  if (grow >= 1 && PV.a > .01) { g.save(); g.globalAlpha = PV.a; const lx = clamp(P.sx + ux * L * .55 + (P.deg >= 0 ? P.rx : -P.rx) * 120, 200, W - 200), ly = clamp(P.sy + uy * L * .55 + (P.deg >= 0 ? P.ry : -P.ry) * 120, 50, H - 50);
+    txt(ok ? 'STRAIGHT' : `${Math.abs(P.deg).toFixed(1)}° ${P.deg > 0 ? 'RIGHT' : 'LEFT'}`, lx, ly, 46, col); g.restore(); }
 }
 const puttLabelFree = () => !!(LAYOUT.puttLabel && LAYOUT.puttLabel.free);
 function drawPuttLabel(r, age) {   // the putt read ("11.0 ft · 4.2 mph") placed on its own
   const L = LAYOUT.puttLabel, sz = clamp(+L.size || 1, .4, 3), mph = puttPlayMph(r);
-  g.save(); g.globalAlpha = Math.min(1, age / .5); g.translate(clamp(L.x, 0, 1) * W, clamp(L.y, 0, 1) * H); g.rotate((+L.rot || 0) * Math.PI / 180);
+  g.save(); g.globalAlpha = Math.min(1, age / .5) * PV.a; g.translate(clamp(L.x, 0, 1) * W, clamp(L.y, 0, 1) * H); g.rotate((+L.rot || 0) * Math.PI / 180);
   if (r.tgtPx > r.avail) { txt(`Play ${mph.toFixed(1)} mph`, 0, -34 * sz, 62 * sz, PAL.b); txt(`${r.playFt.toFixed(1)} ft · ${markHint(r.tgtFt)}`, 0, 34 * sz, 40 * sz, PAL.c); }
   else { txt(`Putt ${r.playFt.toFixed(1)} ft`, 0, -34 * sz, 62 * sz, PAL.b); txt(`${mph.toFixed(1)} mph`, 0, 34 * sz, 62 * sz, PAL.c); }
   g.restore();
@@ -2089,7 +2787,7 @@ function drawPuttLabel(r, age) {   // the putt read ("11.0 ft · 4.2 mph") place
 function drawPutt(t, dt) {
   if (puttLabelFree() && (t - puttRead.born) / 1000 > .6) drawPuttLabel(puttRead, (t - puttRead.born) / 1000 - .6);
   const r = puttRead, age = (t - r.born) / 1000, f = r.f, ang = Math.atan2(r.fy, r.fx);
-  g.save(); g.globalAlpha = Math.min(1, age / .5);
+  g.save(); g.globalAlpha = Math.min(1, age / .5) * PV.a;
   const grow = Math.min(1, age / .6);                                   // line draws itself out
   const ex = r.sx + (r.ex - r.sx) * grow, ey = r.sy + (r.ey - r.sy) * grow;
   // foot ticks (true scale), labels every 5 ft
@@ -2102,7 +2800,7 @@ function drawPutt(t, dt) {
   }
   // straight line (static dashes so only the arrows show motion)
   g.setLineDash([26, 16]); g.strokeStyle = PAL.w; g.lineWidth = 10; g.shadowColor = PAL.w; g.shadowBlur = 14; g.globalAlpha *= .8;
-  g.beginPath(); g.moveTo(r.sx, r.sy); g.lineTo(ex, ey); g.stroke(); g.setLineDash([]); g.shadowBlur = 0; g.globalAlpha = Math.min(1, age / .5);
+  g.beginPath(); g.moveTo(r.sx, r.sy); g.lineTo(ex, ey); g.stroke(); g.setLineDash([]); g.shadowBlur = 0; g.globalAlpha = Math.min(1, age / .5) * PV.a;
   if (CONFIG.puttLineToEdge !== false && grow >= 1 && r.avail > r.D + 4) {
     const [zx, zy] = puttPt(r, r.avail / f); g.save(); g.setLineDash([10, 18]); g.strokeStyle = PAL.w; g.lineWidth = 5; g.globalAlpha *= .45;
     g.beginPath(); g.moveTo(ex, ey); g.lineTo(zx, zy); g.stroke(); g.restore();
@@ -2115,8 +2813,9 @@ function drawPutt(t, dt) {
     g.strokeStyle = mc; g.lineWidth = 7; g.shadowColor = mc; g.shadowBlur = 16;
     g.beginPath(); g.moveTo(px - r.rx * (sL ? 58 : 14) * ml, py - r.ry * (sL ? 58 : 14) * ml); g.lineTo(px + r.rx * (sR ? 58 : 14) * ml, py + r.ry * (sR ? 58 : 14) * ml); g.stroke(); g.shadowBlur = 0;
     const lab = `${m}${m < PUTT_CHART.mph[0] ? '≈' : ''}${CONFIG.puttMarkUnit ? ' mph' : ''}`, off = (58 * ml + 30 * ms) * clamp(+CONFIG.puttMarkGap || 1, .3, 4) + (CONFIG.puttMarkUnit ? 30 * ms : 0);
-    if (sR) txt(lab, px + r.rx * off, py + r.ry * off, 38 * ms, mc);
-    if (sL) txt(lab, px - r.rx * off, py - r.ry * off, 38 * ms, mc);
+    const mr = (+CONFIG.puttMarkRot || 0) * Math.PI / 180, mtxt = (x, y) => { if (!mr) return txt(lab, x, y, 38 * ms, mc); g.save(); g.translate(x, y); g.rotate(mr); txt(lab, 0, 0, 38 * ms, mc); g.restore(); };
+    if (sR) mtxt(px + r.rx * off, py + r.ry * off);
+    if (sL) mtxt(px - r.rx * off, py - r.ry * off);
   });
   // ARROWS ROLL AT REAL BALL SPEED: each starts at the chart MPH for the putt length and slows
   // exactly as the chart says (speed for the distance still left), stopping at the putt length.
@@ -2277,28 +2976,56 @@ function applySnapshot(s) {
   if (s.turn) S.current = s.turn.activeShooterId;
   setTimeout(updateHand, 0);
   if (s.course) S.courseName = s.course.displayName;
-  if (s.lie && S.current != null) S.lie[S.current] = s.lie;
+  if (s.lie && S.current != null) { S.lie[S.current] = s.lie; S.lieStale[S.current] = false; }
   const cp = S.players[S.current];
   if (cp && s.shot && s.shot.state === 'AwaitingLaunch') {
     const surf = surfaceOf(s.lie);
-    S.cur = { playerId: cp.playerId, distM: teeDist(cp.distanceToHoleM, s.shot.strokeNumber), ball: cp.ball, balls: ballCands(cp.playerId, cp.ball), surface: surf, club: cp.club, strokeNumber: s.shot.strokeNumber,
+    const sd = (() => { try { return puttDist(teeDist(cp.distanceToHoleM, s.shot.strokeNumber), cp.playerId, cp.club, surf, s.shot.strokeNumber); } catch (e) { return teeDist(cp.distanceToHoleM, s.shot.strokeNumber); } })();
+    S.cur = { playerId: cp.playerId, distM: sd, ball: cp.ball, balls: ballCands(cp.playerId, cp.ball), surface: surf, club: cp.club, strokeNumber: s.shot.strokeNumber,
       isPutt: isPuttShot(cp.club, surf, s.shot.strokeNumber, cp.distanceToHoleM) };
     if (!S.cur.isPutt) puttRead = null;
-    if (S.cur.isPutt) showPuttRead(cp.distanceToHoleM, s.lie?.slopeLeftRightDeg || 0, s.lie?.slopeUpDownDeg || 0);
+    if (S.cur.isPutt) showPuttRead(sd, s.lie?.slopeLeftRightDeg || 0, s.lie?.slopeUpDownDeg || 0);
     renderInfo();
   }
   hud();
 }
 
+/* v32: each part runs on its own, so one unexpected piece of game data can never stop the rest
+   (before, an error here could leave the floor stuck on the last putt for the rest of the round) */
+const ERRS = { n: 0, seen: {} };
+function evErr(where, name, e) {
+  ERRS.n++; const k = where + '|' + name + '|' + (e && e.message);
+  if (ERRS.seen[k]) return; ERRS.seen[k] = 1;
+  log('ERROR in', where, 'while handling', name, e);
+  try { recLine('FFX', 'ERROR', { where, event: name, msg: String(e && e.message), at: String((e && e.stack) || '').split('\n')[1] || '' }); } catch (x) {}
+}
+const POSK = ['pin', 'end', 'start', 'ballLocation', 'ball', 'pinLocation', 'cup'];
+function normPos(o, depth = 0) {   // v37: accept positions as [x,y,z] or {x,y,z}
+  if (!o || typeof o !== 'object' || depth > 2) return;
+  for (const k of POSK) { const v = o[k]; if (v && !Array.isArray(v) && typeof v === 'object') { const x = v.x ?? v.X, y = v.y ?? v.Y, z = v.z ?? v.Z; if ([x, y, z].every(n => typeof n === 'number')) o[k] = [x, y, z]; } }
+  if (!o.pin && Array.isArray(o.pinLocation)) o.pin = o.pinLocation;
+  ['current', 'hole', 'shot', 'snapshot'].forEach(k => normPos(o[k], depth + 1)); if (Array.isArray(o.players)) o.players.forEach(p => normPos(p, depth + 1));
+}
 function onEvent(name, d) {
-  recLine('GAME', name, d); if (CONFIG.debug) log('evt', name, d);
-  lockFromEvent(name, d);
-  sniffStimp(d);
+  try { normPos(d); } catch (e) {}
+  try { recLine('GAME', name, d); } catch (e) {}
+  if (CONFIG.debug) log('evt', name, d);
+  try { lockFromEvent(name, d); } catch (e) { evErr('ball lock', name, e); }
+  try { sniffStimp(d); } catch (e) { evErr('green speed', name, e); }
+  try {   // v42: take the cup height from any event that carries it (not only lie.changed)
+    const ev = d && typeof d === 'object' && name !== 'lie.changed' ? (elevOf(d) ?? elevOf(d.current) ?? elevOf(d.lie)) : null, pid = d && (d.playerId ?? (d.current && d.current.playerId));
+    if (ev != null && pid != null) { S.lie[pid] = Object.assign({}, S.lie[pid], { elevationToPinM: ev }); S.lieStale[pid] = false; }
+  } catch (e) {}
+  try { onEventMain(name, d); } catch (e) { evErr('event', name, e); }
+  try { stripEvent(name, d); } catch (e) { evErr('score strip', name, e); }
+  try { if (name === 'shot.completed' && d.isPutt) pstatDone(d); else if (name === 'turn.changed' || name === 'hole.started' || name === 'player.joined') remoteSend(); } catch (e) {}
+}
+function onEventMain(name, d) {
   switch (name) {
     case 'state.snapshot': applySnapshot(d.snapshot || d); break;
     case 'context.invalidated': setLock('idle'); puttRead = puttBall = S.cur = null; renderInfo(); queue.length = 0; break;
     case 'match.started':
-      S.courseName = d.courseName || ''; S.putts = {}; (d.playerIds || []).forEach(id => S.players[id] = S.players[id] || { playerId: id, name: `Player ${id}` });
+      S.courseName = d.courseName || ''; S.putts = {}; for (const k in walkPlayed) delete walkPlayed[k]; walkSave(); (d.playerIds || []).forEach(id => S.players[id] = S.players[id] || { playerId: id, name: `Player ${id}` });
       react('matchStart', { course: S.courseName }, () => confetti(120)); break;
     case 'match.paused': react('pause'); break;
     case 'player.joined': if (d.playerId != null) { S.players[d.playerId] = d; if (d.bag) S.bag[d.playerId] = d.bag; if (d.playerId === S.current) setTimeout(updateHand, 0); } break;
@@ -2316,17 +3043,17 @@ function onEvent(name, d) {
         if (!S.cur.isPutt) puttRead = null; renderInfo(); }
       break;
     case 'hole.started':
-      S.hole = d.holeNumber; S.par = d.par; S.yds = d.yards; S.pin = d.pin || null; S.lastEnd = {}; S.lastEndDist = {}; puttDir = null; S.putts = {}; S.aceThisHole = {}; S.lie = {}; puttRead = null; hud();
+      S.hole = d.holeNumber; S.par = d.par; S.yds = d.yards; S.pin = d.pin || null; S.lastEnd = {}; S.lastEndDist = {}; puttDir = null; clearDivots(true); S.putts = {}; S.aceThisHole = {}; S.lie = {}; puttRead = null; hud();
       react('holeStart', { hole: d.holeNumber, par: d.par, yds: d.yards ? `${d.yards} yards` : 'whatever yards' }); break;
     case 'turn.changed':
-      S.current = d.currentPlayerId; updateHand(); hud();
+      S.current = d.currentPlayerId; updateHand(); hud(); try { walkCheck(d.currentPlayerId, 'turn'); } catch (e) {}
       if (d.reason === 'next_player' || d.reason === 'new_hole') react('turn', { name: nameOf(d.currentPlayerId) }, () => sparkleAt(BX(), BY() - 300, 25));
       break;
     case 'shot.initialized': {
       const lie = S.lie[d.playerId];
-      d.startSurface = surfaceOf(lie); S.shot[d.shotId] = d; S.current = d.playerId; updateHand(); hud();
+      d.startSurface = surfaceOf(lie); S.shot[d.shotId] = d; S.current = d.playerId; updateHand(); hud(); try { if (d.strokeNumber === 1 || WALK.when === 'first') walkCheck(d.playerId, 'shot'); } catch (e) {}
       const _l = lie;
-      puttDir = null; d._rawDist = d.distanceToHoleM; const dIn = puttDist(teeDist(d.distanceToHoleM, d.strokeNumber), d.playerId, d.club, surfaceOf(lie), d.strokeNumber); d.distanceToHoleM = dIn;
+      puttDir = null; clearDivots(false); d._rawDist = d.distanceToHoleM; const dIn = puttDist(teeDist(d.distanceToHoleM, d.strokeNumber), d.playerId, d.club, surfaceOf(lie), d.strokeNumber); d.distanceToHoleM = dIn;
       recLine('FFX', 'SHOT START', { stroke: d.strokeNumber, club: d.club, game_dist_m: d._rawDist ?? null, used_dist_m: dIn, used_yd: +(dIn * M2YD).toFixed(1), hole_yd: S.yds, lie: surfaceOf(lie) });
       S.cur = { playerId: d.playerId, shotId: d.shotId, distM: dIn, ball: d.ballLocation, balls: ballCands(d.playerId, d.ballLocation), surface: surfaceOf(lie),
         club: d.club, strokeNumber: d.strokeNumber, isPutt: isPuttShot(d.club, surfaceOf(lie), d.strokeNumber, d.distanceToHoleM) };
@@ -2348,7 +3075,8 @@ function onEvent(name, d) {
       }
       maybeAutoClub(d); break;
     case 'lie.changed':
-      S.lie[d.playerId] = d;
+      try { recLine('FFX', 'LIE', { elevationToPinM: elevOf(d), keys: Object.keys(d).join(',') }); } catch (e) {}
+      S.lie[d.playerId] = d; S.lieAt[d.playerId] = now(); S.lieStale[d.playerId] = false; try { elevLearn(d); } catch (e) {}
       if (S.cur && !S.cur.hidden && S.cur.playerId === d.playerId && (d.reason === 'ball_at_rest' || d.reason === 'teed')) {
         S.cur.surface = d.surface;
         S.cur.isPutt = isPuttShot(S.cur.club, d.surface, S.cur.strokeNumber, S.cur.distM);
@@ -2377,10 +3105,15 @@ function maybeAutoClub(d) {
 }
 
 function onLaunch(d) {
+  try { if (!(S.cur && S.cur.isPutt)) lightsEvent('shot'); } catch (e) {}
+  try { if (puttRead && S.cur && S.cur.isPutt) pstatLaunch(d); } catch (e) {}
+  if (d.playerId != null) S.lieStale[d.playerId] = true;   // v42: the ball moved, so its old lie/elevation no longer applies
+  try { if (WALK.cur && WALK.fadeOnShot !== false) walkStop(700); } catch (e) {}
   const init = S.shot[d.shotId] || {}, lie = S.lie[d.playerId];
   const isPutt = (S.cur && S.cur.shotId === d.shotId) ? S.cur.isPutt : isPuttShot(init.club, surfaceOf(lie), init.strokeNumber, init.distanceToHoleM);
   S.shot[d.shotId] = Object.assign(init, { launch: d });
   if (S.cur) S.cur.hidden = true; renderInfo(); setLock('flight'); LOCK.lastSig = null; LOCK.gameReady = false;
+  if (!isPutt) try { makeDivot(init.club || (S.cur && S.cur.club) || (v => typeof v === 'string' ? v : v && (v.name || v.type || v.id))(S.club && S.club[d.playerId]), (S.cur && S.cur.surface) || surfaceOf(lie), d.directionDeg); } catch (e) {}
   if (isPutt && puttRead) {
     const hit = mph(d.ballSpeedMs || 0) , hitExact = (d.ballSpeedMs || 0) * 2.23694; calStart(d, hitExact); startPuttDir(d); const roll = ftForMph(hitExact), need = puttRead.playFt, diff = roll - need;
     const verdict = Math.abs(diff) < .75 ? '<b>PERFECT SPEED</b>' : (diff < 0 ? `<b>${Math.abs(diff).toFixed(1)} ft short</b>` : `<b>${diff.toFixed(1)} ft long</b>`);
@@ -2389,7 +3122,7 @@ function onLaunch(d) {
     puttBall = { s: 0, R0: CONFIG.puttUseMarkers !== false ? calFt(hitExact) : roll, holed: false }; puttRead.runners = []; puttRead.spawn = 99; playSound('swoosh'); return;
   }
   puttRead = null;
-  const line = hitLine(d.directionDeg || 0, d.sideSpinRpm || 0, d.ballSpeedMs || 50);
+  const line = hitLine(d.directionDeg || 0, d.sideSpinRpm || 0, d.ballSpeedMs || 50); if (CLEAN.on) try { cleanLaunch(d); } catch (e) {}
   showStats(`<b>${mph(d.ballSpeedMs || 0)} mph</b> ball<br>${(d.launchAngleDeg ?? 0).toFixed(1)}° launch · ${Math.round(d.backSpinRpm || 0)} rpm`);
   const hand = (S.players[d.playerId] || {}).handedness === 'LH' ? -1 : 1;
   const curve = (CONFIG.sideSpinPositiveIsRight ? 1 : -1) * (d.sideSpinRpm || 0) * hand;
@@ -2400,7 +3133,9 @@ function onLaunch(d) {
 }
 
 function onCompleted(d) {
-  setLock('idle');
+  if (d.playerId != null) S.doneAt[d.playerId] = now();
+  setLock('idle'); if (CLEAN.on) try { cleanCompleted(d); } catch (e) {}
+  if ((d.isPutt || (S.cur && S.cur.isPutt)) && CONFIG.puttClearAfter != null && CONFIG.puttClearAfter !== 'next' && isFinite(+CONFIG.puttClearAfter)) PV.clearAt = now() + 1000 * +CONFIG.puttClearAfter;
   if (validPos(d.end)) S.lastEnd[d.playerId] = d.end;
   if (d.endDistToHoleM > 0) S.lastEndDist[d.playerId] = d.endDistToHoleM;
   if (d.isPutt || /green/i.test(surfaceOf(d.lie) || '')) learnCupOffset(d);
@@ -2482,7 +3217,7 @@ function onMatchEnded(d) {
    ===================================================================== */
 const TOKEN_KEY = 'ffxpub.token' + (REC ? '.rec' : '');
 if (REC) { CONFIG.clientName = CONFIG.clientName + ' (problem log)'; CONFIG.volume = 0; }
-let ws, backoff = 1000, serverId = null, lastSeq = 0, stopRetry = false;
+let ws, backoff = 1000, serverId = null, lastSeq = 0, stopRetry = false, lastMsgAt = Date.now(), wsPaired = false, pingAt = 0;
 if (Q.get('token')) localStorage.setItem(TOKEN_KEY, Q.get('token'));
 function send(o) {
   if (!ws || ws.readyState !== 1) return;
@@ -2495,15 +3230,26 @@ function connect() {
   try { ws = new WebSocket(`ws://${CONFIG.host}:${CONFIG.port}/`, 'binary'); } catch (e) { return retry(); }
   ws.binaryType = 'arraybuffer';
   ws.onopen = () => { backoff = 1000; };
-  ws.onmessage = e => { let m; try { m = JSON.parse(typeof e.data === 'string' ? e.data : new TextDecoder('utf-8').decode(e.data)); } catch { return; } onMsg(m); };
+  ws.onmessage = e => { lastMsgAt = Date.now(); let m; try { m = JSON.parse(typeof e.data === 'string' ? e.data : new TextDecoder('utf-8').decode(e.data)); } catch { return; } onMsg(m); };
   ws.onclose = e => {
-    log('closed', e.code, e.reason);
+    wsPaired = false; log('closed', e.code, e.reason);
     if (e.code === 4401) localStorage.removeItem(TOKEN_KEY);
     if (e.code === 4403) { stopRetry = true; return setStatus('Pureplay denied Floor FX (or "Ask about new apps" is off). Fix in Pureplay, then refresh this source.', true); }
     retry(e.code === 4429 ? 120000 : null);
   };
   ws.onerror = () => {};
 }
+/* v32 WATCHDOG: if Pureplay goes quiet, ask it for the current state; if it still says nothing, reconnect.
+   (A connection that silently stops sending would otherwise freeze the floor on the last shot.) */
+setInterval(() => {
+  if (!ws || ws.readyState !== 1 || !wsPaired) return;
+  const q = Date.now() - lastMsgAt;
+  if (q > 90000) {
+    log('no data from Pureplay for', Math.round(q / 1000), 's: reconnecting'); try { recLine('FFX', 'RECONNECT', { quiet_s: Math.round(q / 1000) }); } catch (e) {}
+    const old = ws; wsPaired = false; old.onclose = old.onmessage = old.onerror = null; try { old.close(); } catch (e) {} lastMsgAt = Date.now(); connect(); return;
+  }
+  if (q > 30000 && Date.now() - pingAt > 30000) { pingAt = Date.now(); send({ type: 'state.get', id: 'ping-' + pingAt }); }
+}, 5000);
 function retry(ms) { const wait = ms || backoff; backoff = Math.min(backoff * 2, 30000); if (!CONFIG.calibrate) setStatus(`Pureplay not reachable — retrying in ${Math.round(wait / 1000)}s`, true); setTimeout(connect, wait); }
 function onMsg(m) {
   if (m.type === 'hello') {
@@ -2518,7 +3264,7 @@ function onMsg(m) {
   }
   if (m.type === 'pairing.pending') return setStatus(`Approve "${CONFIG.clientName}" in Pureplay (${m.data?.expiresInSec || 60}s)…`, true);
   if (m.type === 'paired') {
-    localStorage.setItem(TOKEN_KEY, m.data.token);
+    localStorage.setItem(TOKEN_KEY, m.data.token); wsPaired = true; lastMsgAt = Date.now();
     setStatus('Connected to Pureplay ✔' + (CONFIG.autoClub && !(m.data.scopes || []).includes('control') ? ' (read-only: auto-club off)' : ''));
     send({ type: 'subscribe', id: 'sub-1', data: { snapshot: true } });
     return;
@@ -2627,8 +3373,12 @@ addEventListener('message', e => { if (!PREVIEW || e.source !== window.parent) r
   else if (m.type === 'ffx-file') playFile(m.file, m.vol ?? 1);
   else if (m.type === 'ffx-custom') playCustomAnim(m.anim);
   else if (m.type === 'ffx-hand') { applyHand(m.hand); }
+  else if (m.type === 'ffx-lie') { GROUND.force = m.surface || null; if (m.surface) { S.cur = S.cur || { playerId: 1, strokeNumber: 2 }; } }
+  else if (m.type === 'ffx-divot') { clearDivots(true); setTimeout(() => makeDivot(m.club || 'Iron7', m.surface || GROUND.force || 'Fairway', m.dir || 0), 650); }
   else if (m.type === 'ffx-putt') { S.players[1] = S.players[1] || { playerId: 1, name: 'Player 1' }; S.cur = { playerId: 1, isPutt: true, distM: m.ft / M2FT, strokeNumber: 2 };
     showPuttRead(m.ft / M2FT, 0, 0, m.riseIn || 0); setLock('waiting'); renderInfo(); setTimeout(() => setLock('locked'), 1500); }
+  else if (m.type === 'ffx-cleanshot') { S.players[1] = S.players[1] || { playerId: 1, name: 'Dad' }; puttRead = null; const d = { shotId: 'pv', playerId: 1, ballSpeedMs: m.mph / 2.23694, directionDeg: m.dir || 0, sideSpinRpm: m.side || 0, launchAngleDeg: 12 };
+    hitLine(d.directionDeg, d.sideSpinRpm, d.ballSpeedMs); cleanLaunch(d); setTimeout(() => cleanCompleted({ carryM: m.carry / M2YD, totalM: m.total / M2YD }), 2500); }
   else if (m.type === 'ffx-shot') { S.players[1] = S.players[1] || { playerId: 1, name: 'Player 1' }; puttRead = null;
     S.cur = { playerId: 1, distM: (m.yds || 150) / M2YD, surface: m.surface || 'Fairway', club: 'Iron7', strokeNumber: 2, isPutt: false }; S.lie[1] = { surface: m.surface || 'Fairway' };
     setLock('waiting'); renderInfo(); setTimeout(() => setLock('locked'), 1500); }
@@ -2641,7 +3391,9 @@ requestAnimationFrame(frame);
 if (CONFIG.calibrate) setStatus('CALIBRATION MODE — right-click the source in OBS > Interact', true);
 if (PREVIEW) { /* driven by Studio */ }
 else if (CONFIG.demo) { setStatus(`DEMO MODE — ${PROFILE_KEY} profile`); runDemo(); }
-else connect();
+else { connect(); gvConnect(); }
+try { setupLogo(); } catch (e) { log('logo', e); }
+try { document.documentElement.style.setProperty('--cc', CLEAN.color); if (CLEAN.on && CLEAN.showLogo) document.documentElement.classList.add('cleanlogo'); } catch (e) {}
 </script>
 </body>
 </html>
